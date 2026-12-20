@@ -1,0 +1,8 @@
+# Run from the trusted project root, alongside the Fusion add-in.
+[mcp_servers.claude-cad]
+command = "uv"
+args = ["run", "--no-sync", "--no-cache", "claude-cad-server"]
+startup_timeout_sec = 60
+
+[mcp_servers.fusion]
+url = "http://127.0.0.1:27182/mcp"
