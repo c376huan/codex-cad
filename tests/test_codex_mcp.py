@@ -17,7 +17,10 @@ def test_local_mcp_configuration(tmp_path, monkeypatch):
     servers = tomllib.loads((ROOT / ".codex/config.toml").read_text())["mcp_servers"]
     assert servers["fusion"] == {"url": "http://127.0.0.1:27182/mcp"}
     config = servers["claude-cad"]
-    claude = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]["claude-cad"]
+    clients = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]
+    assert clients["fusion"] == {"type": "http", **servers["fusion"]}
+    claude = clients["claude-cad"]
+    assert config["args"] == claude["args"]
     assert config["command"] == claude["command"] == "uv"
     assert config["args"][-1] == claude["args"][-1] == "claude-cad-server"
     params = StdioServerParameters(

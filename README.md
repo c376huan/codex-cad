@@ -20,12 +20,30 @@ Everything runs on your machine. The full design is in
 [docs/CLAUDE_CAD_DESIGN.md](docs/CLAUDE_CAD_DESIGN.md), and the tools and
 internals are described in [docs/TOOLS.md](docs/TOOLS.md).
 
-## Status: prototype
+## Quick start
 
-All ten milestones of the design have a first implementation, the logic is
-covered by automated tests, and the add-in is in use in Fusion on macOS.
-Windows should work but has not been tried yet. See
-[Known limits](#known-limits).
+Use a [supported Windows or macOS desktop](https://help.autodesk.com/view/fusion360/ENU/?caas=caas%2Fsfdcarticles%2Fsfdcarticles%2FSystem-requirements-for-Autodesk-Fusion-360.html)
+with Fusion, [uv](https://docs.astral.sh/uv/getting-started/installation/) and either
+Codex or Claude Code installed. Linux can run server tests. The add-in needs
+desktop Fusion and cannot run directly on Linux, a phone or a tablet.
+
+1. [Download the ZIP](https://github.com/c376huan/codex-cad/archive/refs/heads/main.zip)
+   and extract it to a permanent folder. Open Terminal or PowerShell there.
+2. Run the command below. It installs the locked environment, verifies the
+   local tools and prints your add-in folder. No separate Python install is needed.
+
+   ```sh
+   uv run --locked --extra fea python setup_check.py
+   ```
+
+3. In Fusion, press **Shift+S**, add the printed folder and run **Claude CAD**.
+   Turn on **Preferences → General → API → Fusion MCP Server**.
+4. Open the extracted project in Codex or Claude Code. Review and approve
+   the two local servers. Open a sample design and ask your assistant to
+   “Use fusion_status to name the open design without changing it.”
+
+The assistant may send tool results to its provider. Check your account
+settings before using private designs. See [Security](SECURITY.md).
 
 ## How it works
 
@@ -45,29 +63,15 @@ Windows should work but has not been tried yet. See
    checklist against the brief and a decision log. Pin comments to geometry.
 5. **Revise.** Approve, or send it back: open comments become the next task.
 
-## Setup
+## Detailed setup
 
-Fusion and the MCP servers run locally. Your assistant can send tool
-results to its provider. Check your account settings before sharing private designs. Nothing in this repo is tied to anyone else's account or
-machine.
-
-You need:
-
-- **Autodesk Fusion** (the desktop app).
-- **Codex** (local app or CLI) or **Claude Code**, signed in on the same
-  machine as Fusion.
-- **[uv](https://docs.astral.sh/uv/)**, which installs the right Python for
-  you, and **Git**.
-
-### 1. Get the code
+### 1. Install from Git instead of a ZIP
 
 ```sh
 git clone https://github.com/c376huan/codex-cad.git
 cd codex-cad
-uv sync --extra fea
+uv run --locked --extra fea python setup_check.py
 ```
-
-The same commands work in PowerShell on Windows.
 
 ### 2. Add the add-in to Fusion
 
@@ -89,39 +93,18 @@ Both assistants model geometry through Autodesk's official Fusion MCP server.
 1. In Fusion, open **Preferences > General > API** and turn on the
    **Fusion MCP Server**. It listens on your computer only, at
    `http://127.0.0.1:27182/mcp`, and needs no sign-in.
-2. **Codex:** continue to step 4. **Claude Code:** connect it from the repo:
-
-   ```sh
-   claude mcp add --transport http fusion http://127.0.0.1:27182/mcp
-   ```
-
-   This is saved in your own Claude Code settings, not in the repo. If you
-   changed the port in Fusion, use your port.
+2. Both clients include project settings for the same local port.
+   If you changed it, update the URL in your client's project file.
 
 Autodesk's guide:
 [Connecting to the Fusion MCP Server](https://help.autodesk.com/cloudhelp/ENU/ADSKMCP-FusionDesktopMcp/files/ADSKMCP_FusionDesktopMcp_connecting_to_the_fusion_mcp_server_html.html).
 
 ### 4. Open the repo with your assistant
 
-#### Codex
-
-Open the repository root as a trusted local project in Codex, or run
-`codex` there. Run the step 1 sync first. The project configuration
-[.codex/config.toml](.codex/config.toml) starts the context server from
-that environment and connects to Fusion on port 27182. If you changed
-the Fusion port, update the URL locally. No global registration is needed.
-
-#### Claude Code
-
-Start Claude Code in your copy of the repo (`claude` in a terminal there, or
-open the folder in VS Code). It finds the included `.mcp.json` and asks once
-to approve the **claude-cad** server: say yes.
-
-To use Claude CAD from another folder instead, register the server once:
-
-```sh
-claude mcp add claude-cad -- uv run --directory /path/to/codex-cad --extra fea claude-cad-server
-```
+Open the project root in Codex or Claude Code. Review the server entries in
+`.codex/config.toml` or `.mcp.json` before trusting the project. Both use
+the environment created in step 1. No global registration is needed.
+If you already registered Fusion manually, avoid starting a duplicate.
 
 ### 5. Check it works
 
@@ -142,7 +125,7 @@ clients share the same inbox and revision. Use one at a time per design.
 - **`fusion` will not connect ("connection refused").** Fusion must be open,
   with the Fusion MCP Server turned on and a design open. If it drops, run
   `/mcp` in your CLI and reconnect.
-- **`claude-cad` fails to start.** Run `uv sync --extra fea` in your copy of
+- **`claude-cad` fails to start.** Run `uv run --locked --extra fea python setup_check.py` in your copy of
   the repo, then restart your assistant.
 - **Changes do not show after an update, or the button is missing.** Shift+S,
   select Claude CAD, **Stop**, then **Run**.
@@ -152,12 +135,10 @@ clients share the same inbox and revision. Use one at a time per design.
 
 ### Updating and removing
 
-To update: `git pull` and `uv sync --extra fea` in your copy, then stop and
+To update, download a fresh ZIP or run `git pull`, then run `uv run --locked --extra fea python setup_check.py` in your copy, then stop and
 run the add-in again and restart your assistant.
 
-To remove: delete Claude CAD from Fusion's Add-Ins list, run
-`claude mcp remove fusion` if you no longer want Fusion's MCP in Claude Code,
-and delete your copy of the repo. Claude CAD's local data (settings,
+To remove: delete Claude CAD from Fusion's Add-Ins list and delete your copy of the repo. Claude CAD's local data (settings,
 calibration, your part measurements) is in `~/Library/Application
 Support/ClaudeCAD` on macOS and `%APPDATA%\ClaudeCAD` on Windows. Your notes
 are stored inside each Fusion design, so they stay with the design and go
@@ -202,8 +183,8 @@ theory.
 
 ## Known limits
 
-- **Tested on macOS only.** Windows should work with the same steps but has
-  not been tried; please open an issue if something breaks.
+- **Desktop integration.** Automated tests use a simulated Fusion host.
+  Verify your installation with a sample design before doing real work.
 - **Locks depend on the assistant following the workflow.** Modelling goes through
   Autodesk's MCP, which this project cannot intercept. A plan that touches a
   lock is refused, and any change to locked geometry is detected afterwards

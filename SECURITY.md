@@ -21,7 +21,9 @@ direct Autodesk commands, so verify the working copy before allowing edits.
   listens on `127.0.0.1` on a random port and is never exposed to the network.
 - **Session token.** Each time the add-in starts it creates a fresh random token
   and writes it, with the port, to `bridge.json` in the per-user state folder
-  with owner-only permissions. Every bridge request must carry that token. The
+  using a private temporary file and atomic replacement. On Windows the
+  file inherits directory permissions. Keep the state folder in your own
+  user profile, outside shared or synced folders. Every bridge request must carry that token. The
   file is removed when the add-in stops. The token is never logged and never
   returned to the model.
 - **Small bridge surface.** Only a fixed list of adapter methods can be called
@@ -34,7 +36,7 @@ direct Autodesk commands, so verify the working copy before allowing edits.
 - **Edits happen on a copy**, never on the user's original design.
 - **TPM-only actions** (approve, unlock, confirm a measurement) cannot be
   performed through the MCP server.
-- **Personal data stays local.** Measurements, calibration, document names and
+- **Local storage.** Measurements, calibration, document names and
   decision logs are written to the state folder, not the repository.
 
 ## If a secret is ever committed
@@ -51,6 +53,6 @@ git history.
 ## Protections in this repository
 
 - `.gitignore` excludes secrets, databases, logs, keys and personal CAD files.
-- Every commit is scanned for secrets on the maintainer's machine before it is
-  pushed.
+- Run a secret scan before pushing. CI checks locked Python dependencies
+  against published advisories with `uv audit --locked`.
 - Dependabot keeps pinned dependencies and actions up to date.

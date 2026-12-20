@@ -238,3 +238,22 @@ def test_panel_api_uses_the_selection_and_refuses_unknown_actions(fusion):
         tpm.call("__init__", {})
     with pytest.raises(WorkspaceError):
         tpm.call("ws", {})
+
+
+def test_private_write_preserves_existing_directory_and_unrelated_files(tmp_path):
+    target = tmp_path / "bridge.json"
+    other = tmp_path / "bridge.json.tmp"
+    other.write_text("unrelated")
+    mode = tmp_path.stat().st_mode
+    for text in ("first", "second"):
+        addin_bridge._write_private(target, text)
+        assert target.read_text() == text
+        assert other.read_text() == "unrelated"
+        assert tmp_path.stat().st_mode == mode
+        assert not list(tmp_path.glob(".bridge-*"))
+
+
+def test_stopped_bridge_rejects_empty_credentials():
+    bridge = addin_bridge.BridgeServer(lambda *_: pytest.fail("unexpected dispatch"))
+    response = bridge._handle_line(b'{"id":1,"token":"","method":"status"}')
+    assert json.loads(response)["error"]["code"] == "unauthorized"

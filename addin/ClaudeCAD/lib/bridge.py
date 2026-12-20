@@ -24,6 +24,7 @@ import os
 import secrets
 import socket
 import sys
+import tempfile
 import threading
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -32,7 +33,8 @@ PROTOCOL_VERSION = 1
 STATE_DIR_ENV = "CLAUDE_CAD_STATE_DIR"
 BRIDGE_FILE_NAME = "bridge.json"
 MAX_LINE_BYTES = 1_000_000
-IDLE_TIMEOUT_S = 300.0
+IDLE_TIMEOUT_S = 30.0
+MAX_CONNECTIONS = 16
 
 Dispatch = Callable[[str, dict], Any]
 
@@ -64,27 +66,19 @@ def state_dir() -> Path:
 
 def _write_private(path: Path, text: str) -> None:
     """Write a file that only the current user can read."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        os.chmod(path.parent, 0o700)
-    except OSError:
-        pass
-    tmp = path.with_name(path.name + ".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+    # Never chmod an existing directory supplied by the user.
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=path.parent, prefix=".bridge-", delete=False
+    ) as handle:
+        tmp = Path(handle.name)
+        try:
             handle.write(text)
-        try:
-            os.chmod(tmp, 0o600)
-        except OSError:
-            pass
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+            handle.close()  # Windows requires a closed file for replacement.
+            os.replace(tmp, path)
+        finally:
+            handle.close()
+            tmp.unlink(missing_ok=True)
 
 
 class BridgeServer:
@@ -97,6 +91,7 @@ class BridgeServer:
         self._stopping = threading.Event()
         self._conns: set = set()
         self._conns_lock = threading.Lock()
+        self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
         self.port = 0
 
     @property
@@ -169,9 +164,16 @@ class BridgeServer:
                 conn, _addr = sock.accept()
             except OSError:
                 break
-            threading.Thread(
-                target=self._serve, args=(conn,), name="claude-cad-conn", daemon=True
-            ).start()
+            if not self._slots.acquire(blocking=False):
+                conn.close()
+                continue
+            try:
+                threading.Thread(
+                    target=self._serve, args=(conn,), name="claude-cad-conn", daemon=True
+                ).start()
+            except RuntimeError:
+                conn.close()
+                self._slots.release()
 
     def _serve(self, conn: socket.socket) -> None:
         with self._conns_lock:
@@ -193,6 +195,7 @@ class BridgeServer:
         finally:
             with self._conns_lock:
                 self._conns.discard(conn)
+            self._slots.release()
             try:
                 conn.close()
             except OSError:
@@ -207,14 +210,14 @@ class BridgeServer:
     def _handle_line(self, line: bytes) -> bytes:
         try:
             request = json.loads(line.decode("utf-8"))
-        except (UnicodeDecodeError, ValueError):
+        except (UnicodeDecodeError, ValueError, RecursionError):
             return _encode(None, error=("bad_request", "Request was not valid JSON."))
         if not isinstance(request, dict):
             return _encode(None, error=("bad_request", "Request must be an object."))
 
         request_id = request.get("id")
         token = request.get("token")
-        if not isinstance(token, str) or not hmac.compare_digest(
+        if not self._token or not isinstance(token, str) or not hmac.compare_digest(
             token.encode("utf-8"), self._token.encode("utf-8")
         ):
             return _encode(request_id, error=("unauthorized", "Bad session token."))
