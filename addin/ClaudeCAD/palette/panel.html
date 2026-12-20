@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Claude CAD</title>
+<style>
+  :root { color-scheme: light dark; --line: rgba(128,128,128,.35); --dim: rgba(140,140,140,1); --accent: #2f6fed; --soft: rgba(47,111,237,.12); }
+  * { box-sizing: border-box; }
+  body { font: 13px/1.45 -apple-system, "Segoe UI", sans-serif; margin: 0; }
+  header { padding: 10px 12px 0; position: sticky; top: 0; background: Canvas; z-index: 2; border-bottom: 1px solid var(--line); }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .top b { font-size: 14px; }
+  .pill { font-size: 11px; padding: 1px 8px; border-radius: 9px; border: 1px solid var(--line); white-space: nowrap; }
+  .pill.ok { color: #1a9a4b; border-color: #1a9a4b; } .pill.warn { color: #c2740a; border-color: #c2740a; } .pill.bad { color: #d23b3b; border-color: #d23b3b; }
+  #docline { color: var(--dim); font-size: 11.5px; margin-top: 2px; }
+  #claude { margin: 8px 0 0; padding: 7px 10px; border-radius: 8px; display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); font-size: 12.5px; }
+  #spin { display: inline-block; width: 14px; text-align: center; color: var(--dim); }
+  #claude.working { border-color: #d97757; background: rgba(217,119,87,.10); }
+  #claude.working #spin { color: #d97757; animation: spin 1.6s linear infinite; }
+  #claude.working #claudetext::after { content: ''; animation: dots 1.4s steps(4, end) infinite; }
+  #claude.needs { border-color: #c2740a; background: rgba(194,116,10,.10); } #claude.needs #spin { color: #c2740a; }
+  #claude.sent { border-color: var(--accent); background: var(--soft); } #claude.sent #spin { color: var(--accent); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+  .sec { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); margin: 16px 0 4px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .sec .ct { margin-left: 6px; font-weight: 600; }
+  .sec .link { border: 0; background: none; padding: 0; cursor: pointer; color: var(--accent); font: 500 11.5px/1.2 -apple-system, "Segoe UI", sans-serif; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+  .sec .link:hover { text-decoration: underline; }
+  .flag { display: inline-flex; align-items: center; gap: 4px; color: #fff; font-weight: 600; font-size: 11.5px; padding: 1px 7px 1px 5px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; }
+  .q { display: flex; gap: 8px; align-items: flex-start; padding: 7px 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .q:hover { background: rgba(128,128,128,.08); } .q.hit { box-shadow: inset 3px 0 0 var(--accent); } .q.faded { opacity: .5; }
+  .light { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; margin-top: 4px; background: #9a9a9a; }
+  .light.red { background: #e5484d; box-shadow: 0 0 0 3px rgba(229,72,77,.18); }
+  .light.green { background: #2fa25a; box-shadow: 0 0 0 3px rgba(47,162,90,.18); }
+  .light.ask { background: #e39a1b; box-shadow: 0 0 0 3px rgba(227,154,27,.2); }
+  .qb { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; } .qt { font-weight: 500; } .qs { color: var(--dim); font-size: 12px; }
+  .qa { flex: none; display: flex; gap: 4px; align-items: center; } .qa button.act { margin: 0; }
+  .qx { flex: 1 1 100%; padding: 2px 0 2px 18px; }
+  .key { color: var(--dim); font-size: 11.5px; display: flex; gap: 12px; align-items: center; margin: 2px 0 0; }
+  .key .light { margin: 0; box-shadow: none; width: 8px; height: 8px; }
+  nav { display: flex; gap: 2px; margin-top: 8px; }
+  nav button { flex: 1; border: 0; background: none; padding: 6px 2px; border-bottom: 2px solid transparent; font: inherit; cursor: pointer; color: var(--dim); white-space: nowrap; }
+  nav button.on { border-bottom-color: var(--accent); color: inherit; font-weight: 600; }
+  nav .n { background: var(--accent); color: #fff; border-radius: 8px; font-size: 10px; padding: 0 5px; margin-left: 3px; }
+  main { padding: 2px 12px 40px; }
+  h2 { font-size: 13.5px; margin: 18px 0 2px; }
+  .help { color: var(--dim); font-size: 12px; margin: 0 0 6px; }
+  #sel { margin: 6px 0 4px; font-size: 12px; padding: 5px 8px; border-radius: 6px; border: 1px dashed var(--line); display: flex; gap: 6px; align-items: center; }
+  #sel .st { flex: 1; min-width: 0; overflow-wrap: anywhere; } #sel button.act { margin: 0; }
+  #sel.has { border-style: solid; border-color: var(--accent); }
+  #sel.picking { border-style: solid; border-color: var(--accent); background: var(--soft); }
+  .picks { margin: 8px 0 0; font-size: 12px; color: var(--dim); display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .toggle { border: 1px solid var(--line); border-radius: 8px; background: none; color: CanvasText; padding: 4px 8px; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex: none; }
+  .toggle:hover { border-color: var(--accent); }
+  .toggle.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .top .tools { display: flex; gap: 6px; align-items: center; }
+  .top .toggle { border-radius: 9px; padding: 1px 8px; font-size: 11px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; font-size: 11.5px; color: var(--dim); margin: 12px 0 0; }
+  .legend .tag { margin: 0; font-size: 11.5px; color: CanvasText; }
+  .legend .link { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
+  .ico svg { width: 15px; height: 15px; display: block; }
+  .inline { display: flex; align-items: center; gap: 5px; } .inline input { width: 72px; flex: none; }
+  .dot.zone { background: transparent; border: 1.5px dashed; border-radius: 2px; }
+  button, select, input, textarea { font: inherit; }
+  button.act { padding: 5px 10px; margin: 3px 5px 3px 0; cursor: pointer; border: 1px solid var(--line); border-radius: 6px; background: none; color: inherit; }
+  button.act:hover { border-color: var(--accent); }
+  button.act.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  button.act.big { display: block; width: 100%; padding: 8px 10px; margin: 6px 0; }
+  button.act.danger { color: #d23b3b; } button.act.small { padding: 2px 7px; font-size: 12px; }
+  input[type=text], input[type=number], textarea, select { width: 100%; padding: 6px 8px; margin: 3px 0; border: 1px solid var(--line); border-radius: 6px; background: Canvas; color: inherit; }
+  textarea { resize: vertical; min-height: 58px; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; } .row > * { flex: 1 1 70px; } .row > button, .row > label { flex: 0 0 auto; }
+  .card { border: 1px solid var(--line); border-left-width: 4px; border-radius: 8px; padding: 8px 10px; margin: 8px 0; overflow-wrap: anywhere; }
+  .card:hover { border-color: var(--accent); } .card.hit { outline: 2px solid var(--accent); }
+  .card.pending { border-style: dashed; } .card.faded { opacity: .5; } .card.click { cursor: pointer; }
+  .title { font-weight: 600; } .dim { color: var(--dim); font-size: 12px; }
+  .reading { margin: 6px 0 0; padding: 6px 8px; border-radius: 6px; background: rgba(128,128,128,.1); }
+  .reading select { width: auto; padding: 2px 4px; font-size: 12px; }
+  .bar { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-top: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 6px; }
+  .chip { border: 1px solid var(--line); border-radius: 14px; padding: 3px 9px; background: none; color: inherit; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
+  .chip.on { border-width: 2px; font-weight: 600; padding: 2px 8px; } .chip .ct { color: var(--dim); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+  .tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; margin: 4px 8px 0 0; }
+  details { margin: 10px 0; } summary { cursor: pointer; color: var(--accent); font-size: 12.5px; }
+  #error { color: #d23b3b; margin: 8px 0 0; font-weight: 600; }
+  .say { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); margin: 4px 0; user-select: all; }
+  table { width: 100%; border-collapse: collapse; } td, th { text-align: left; padding: 4px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 12.5px; }
+  th { color: var(--dim); font-weight: 500; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><b>Claude CAD</b><span class="tools"><button id="markups" class="pill toggle" hidden></button><span id="link" class="pill"></span></span></div>
+  <div id="docline"></div>
+  <div id="claude" class="idle"><span id="spin">✻</span><span id="claudetext">Loading…</span></div>
+  <nav id="tabs"></nav>
+</header>
+<main>
+  <div id="error" role="alert"></div>
+  <div id="view"></div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var TABS = ['Annotate', 'Parts', 'Printer', 'Check'];
+  var tab = 'Annotate', A = null, dirty = false, S = null, selTokens = [], selText = '', selNames = [], wholeBody = false, part = null, partList = null, coupon = null;
+  var view = document.getElementById('view'), errorEl = document.getElementById('error');
+  var selEl = document.createElement('div'); selEl.id = 'sel';  // what is picked; shown where you pick (Annotate and Check)
+
+  // Plain words for the things Claude and the checks report.
+  var MEANS = { label: 'Feature name', interface: 'Part fits here', change: 'Change request', lock: 'Don’t touch (frozen)',
+    intent: 'Design intent', question: 'Open question', fit: 'Fit / tolerance' };
+  var FITS = { clearance: 'Clearance fit', slip: 'Slip fit', press: 'Press fit', heat_set: 'Heat-set insert' };
+  var FITHELP = { clearance: 'Part drops in freely, with visible play. Use for screws and covers.',
+    slip: 'Part slides in by hand with no play. Use for locating pockets.',
+    press: 'Part must be forced in and stays put. Use for bearings and pins.',
+    heat_set: 'Hole for a brass insert melted into the plastic. Use the insert maker\u2019s hole size.' };
+  var FROM = { measured: 'Measured by you', manufacturer_cad: 'Manufacturer CAD', datasheet: 'Datasheet', chat: 'Stated in chat' };
+  var CHECKS = { 'fit classes': 'Fit chosen for every part fit', locks: 'Don’t touch geometry unchanged', keepouts: 'Keep-out zones empty',
+    'build volume': 'Within build volume', 'minimum wall': 'Minimum wall thickness', overhangs: 'Overhang angle', interference: 'Interference between bodies',
+    printability: 'Printability' };
+  var COMMENT = { needs_change: 'Needs change', wrong: 'Wrong', question: 'Question', approved: 'Approved' };
+  var PLURAL = { Face: 'faces', 'Round face': 'round faces', Edge: 'edges', Corner: 'corners', Body: 'bodies', Component: 'components', Sketch: 'sketches' };
+  var THING = { BRepFace: 'Face', BRepEdge: 'Edge', BRepBody: 'Body', BRepVertex: 'Corner', Sketch: 'Sketch', SketchLine: 'Sketch line', SketchCircle: 'Sketch circle',
+    SketchArc: 'Sketch arc', SketchPoint: 'Sketch point', Occurrence: 'Component', Component: 'Component', Profile: 'Sketch region',
+    plane: 'Face', cylinder: 'Round face', body: 'Body', sketch: 'Sketch', line: 'Sketch line' };
+  var ICON = { pass: '✅', fail: '❌', warn: '⚠️', unclear: '❔', met: '✅', not_met: '❌' };
+
+  // ---------- plumbing
+  function call(method, args) {
+    if (!window.adsk || !adsk.fusionSendData) return Promise.reject(new Error('This panel only works inside Fusion.'));
+    return adsk.fusionSendData('call', JSON.stringify({ method: method, args: args || {} })).then(function (raw) {
+      var reply = JSON.parse(raw || '{}');
+      if (!reply.ok) throw new Error(reply.error || 'Something went wrong in the add-in.');
+      return reply.result;
+    });
+  }
+  function fail(err) { errorEl.textContent = err ? String(err.message || err) : ''; }
+  function act(method, args, after) {
+    return call(method, args).then(function (r) { fail(); if (after) after(r); return load(); }, fail);
+  }
+  // Text from the CAD file is only ever inserted as text nodes, never as HTML.
+  function h(tag, attrs) {
+    var el = document.createElement(tag), i, child;
+    for (var k in (attrs || {})) {
+      if (k === 'on') { for (var ev in attrs.on) el.addEventListener(ev, attrs.on[ev]); }
+      else if (k === 'class') el.className = attrs[k];
+      else if (attrs[k] !== null && attrs[k] !== undefined && attrs[k] !== false) el.setAttribute(k, attrs[k]);
+    }
+    for (i = 2; i < arguments.length; i++) {
+      child = arguments[i];
+      if (child === null || child === undefined || child === false) continue;
+      if (Array.isArray(child)) child.forEach(function (c) { if (c) el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+      else el.appendChild(typeof child === 'object' ? child : document.createTextNode(String(child)));
+    }
+    return el;
+  }
+  function btn(label, fn, cls) { return h('button', { class: 'act ' + (cls || ''), on: { click: fn } }, label); }
+  function field(placeholder, type, value) { return h('input', { type: type || 'text', placeholder: placeholder, value: value === undefined ? null : value }); }
+  function heading(title, help) { return [h('h2', null, title), help ? h('p', { class: 'help' }, help) : null]; }
+  function more(label, nodes) { return h('details', null, h('summary', null, label), nodes); }
+  var hoverTimer = null;
+  function hover(el, tokens, colour, zones) {
+    tokens = tokens || []; zones = zones || [];
+    if (!tokens.length && !zones.length) return el;
+    el.dataset.tokens = tokens.join(' ');
+    // A short delay so sweeping the mouse down the list does not redraw for every card passed.
+    el.addEventListener('mouseenter', function () {
+      clearTimeout(hoverTimer);
+      var args = { tokens: tokens, rgb: colour || null };
+      if (zones.length) args.zones = zones;  // a keep-out shows the space it reserves
+      hoverTimer = setTimeout(function () { call('highlight', args).catch(function () {}); }, 90);
+    });
+    el.addEventListener('mouseleave', function () { clearTimeout(hoverTimer); call('clear_highlight').catch(function () {}); });
+    return el;
+  }
+  function rgb(c) { return 'rgb(' + c.join(',') + ')'; }
+  function colourOf(type) { return (S.colors.kinds[type] || S.colors.review[type] || S.colors.note); }
+  function thing(e) { return (THING[e.type] || THING[e.geometry] || 'Item') + (e.name ? ' “' + e.name + '”' : '') + (e.body ? ' on ' + e.body : ''); }
+  function where(rec) {
+    var parts = (rec.entities || []).map(thing);
+    return parts.length ? parts.slice(0, 2).join(', ') + (parts.length > 2 ? ' and ' + (parts.length - 2) + ' more' : '') : 'The whole design';
+  }
+  function card(rec, colour, cls) {
+    var el = h('div', { class: 'card ' + (cls || '') });
+    el.style.borderLeftColor = rgb(colour);
+    return hover(el, rec.tokens, colour);
+  }
+  function flat(list) { var out = []; list.forEach(function (x) { if (Array.isArray(x)) out = out.concat(flat(x)); else if (x) out.push(x); }); return out; }
+  function say(text) {
+    var box = h('div', { class: 'say' }, text);
+    return h('div', null, box, btn('Copy', function () {
+      var r = document.createRange(); r.selectNodeContents(box); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      try { document.execCommand('copy'); } catch (e) {}
+    }, 'small'));
+  }
+
+  // ---------- what Claude is doing, shown live at the top
+  function askCount() {
+    if (!S) return 0;
+    return (S.proposals || []).filter(function (p) { return p.status === 'pending'; }).length + S.lock_approvals.length + S.questions.length +
+      S.locks.filter(function (l) { return l.status === 'suggested'; }).length +
+      S.regions.filter(function (r) { return r.status === 'suggested'; }).length +
+      S.rules.filter(function (r) { return r.status === 'proposed'; }).length;
+  }
+  function strip() {
+    var box = document.getElementById('claude'), text = document.getElementById('claudetext'), state = 'idle', say = 'Claude is idle';
+    if (!S) { say = 'Open a design in Fusion to begin'; }
+    else if (A && A.working) { state = 'working'; say = 'Claude is working' + ((A.label || A.editing) ? ' · ' + (A.label || A.editing) : ''); }
+    else if (askCount()) { state = 'needs'; say = 'Claude is waiting for you · ' + askCount() + (askCount() === 1 ? ' thing needs' : ' things need') + ' your answer'; }
+    else if (S.review && S.review.state === 'in_review') { state = 'needs'; say = 'Claude has finished · open the Check tab'; }
+    else if (S.last_verify && !S.last_verify.ok) {
+      state = 'needs';
+      say = (S.last_verify.violations.length ? 'Something marked Don’t touch was changed' : 'A keep-out zone has material in it') + ' · open the Check tab';
+    }
+    else if ((A && A.inbox_unread) || S.inbox_unread) { state = 'sent'; say = 'Sent · now type in Claude: check my Claude CAD requests'; }
+    box.className = state; text.textContent = say;
+  }
+
+  // ---------- Annotate: one bar for every kind of annotation, one list for everything on the model
+  var TYPES = [
+    { id: 'note', name: 'Note', add: 'Add note', hint: 'Free text. Claude works out what kind of requirement it is and shows you its interpretation to confirm.', ph: 'What should happen here? Requirements, constraints, intent.' },
+    { id: 'change', name: 'Change request', add: 'Add change request', hint: 'Something to modify. Becomes a task for Claude.', ph: 'e.g. fillet these edges 2 mm, or thicken this wall to 3 mm' },
+    { id: 'lock', name: 'Don’t touch', add: 'Freeze what is picked', geometry: true,
+      hint: 'Keeps this geometry exactly as it is: Claude may not move, resize or delete it, e.g. mounting holes that must line up with another part. To keep a space empty instead, use Keep-out zone.',
+      ph: 'Reason (optional), e.g. mates with the frame' },
+    { id: 'keepout', name: 'Keep-out zone', add: 'Reserve this space', geometry: true,
+      hint: 'Keeps a space empty: Claude may not put any material in it, e.g. room for a plug, a screwdriver or a finger. To keep existing geometry as it is instead, use Don’t touch.',
+      pick: 'Click a face: the space in front of it stays empty (for a hole, its bore and beyond). Or turn on Whole body to keep the space a body fills.',
+      ph: 'Reason (optional), e.g. USB plug goes in here' },
+    { id: 'interface', name: 'Part fits here', add: 'Add part fit', part: true, fit: true,
+      hint: 'A real part goes here: a servo, bearing, screw, board or another of your parts. Say which part and how tightly it fits, and Claude sizes this geometry from the part’s real dimensions instead of guessing.',
+      ph: 'e.g. the servo body sits in this pocket, or an 8 mm shaft runs in this bore' },
+    { id: 'label', name: 'Name', add: 'Name selection', hint: 'Names a functional feature (pocket, boss, mounting face) so Claude knows what it is for. Click it in the model later and its name shows on a flag.', ph: 'e.g. servo pocket' },
+    { id: 'intent', name: 'Intent', add: 'Add intent', hint: 'Why something is the way it is. Context for Claude’s decisions, not a task.', ph: 'e.g. kept thin so the clip can flex' },
+    { id: 'question', name: 'Question', add: 'Add question', hint: 'Something Claude must answer before it builds.', ph: 'e.g. is this wall thick enough for an M3 insert?' }
+  ];
+  var active = 'note', draft = '', descDraft = '', pickPart = '', pickFit = '', clearMm = '10';
+  function typeOf(id) { return TYPES.filter(function (t) { return t.id === id; })[0] || TYPES[0]; }
+  // The name of any kind, including readings only Claude makes (such as fit)
+  function kindName(id) {
+    var t = TYPES.filter(function (x) { return x.id === id; })[0];
+    return t ? t.name : (MEANS[id] || 'Note');
+  }
+  function colourFor(id) { return id === 'note' ? S.colors.note.rgb : S.colors.kinds[id].rgb; }
+  // Don't touch is a solid dot (material); a keep-out zone a dashed outline (empty space).
+  function dot(id, hollow) {
+    var d = h('span', { class: 'dot' + (hollow || id === 'keepout' ? ' zone' : '') });
+    if (hollow || id === 'keepout') d.style.borderColor = rgb(colourFor(id)); else d.style.background = rgb(colourFor(id));
+    return d;
+  }
+
+  // ---------- picking: click faces, edges or corners in Fusion as usual. Whole bodies are a mode,
+  // because a click on a body picks one of its faces.
+  var BODY_ICON = '<svg viewBox="0 0 16 16"><path d="M8 1.5L14.5 5 8 8.5 1.5 5z" fill="currentColor" opacity=".5"/><path d="M1.5 5L8 8.5V15l-6.5-3.5z" fill="currentColor" opacity=".9"/><path d="M8 8.5L14.5 5v6.5L8 15z" fill="currentColor" opacity=".7"/></svg>';  // fixed markup, never CAD text
+  function pickRow(hint) {
+    var icon = h('span', { class: 'ico' }); icon.innerHTML = BODY_ICON;
+    return h('div', { class: 'picks' }, h('span', null, hint || 'Click faces, edges or corners in the model. Shift-click to pick more.'),
+      h('button', { class: 'toggle' + (wholeBody ? ' on' : ''), 'aria-pressed': wholeBody ? 'true' : 'false',
+        title: 'While on, clicking any part of a body picks the whole body', on: { click: function () { setWholeBody(!wholeBody); } } }, icon, 'Whole body'));
+  }
+  function setWholeBody(on) {
+    markupsOn();
+    call('whole_body', { on: on }).then(function (r) { wholeBody = !!r.whole_body; fail(); readSelection(true); }, fail);
+  }
+  function clearPicks() { call('clear_selection').then(function () { readSelection(true); }, fail); }
+
+  // ---------- markups: the model coloured by your notes, Don't touch and keep-out zones, or plain
+  function setMarkups(on, quiet) {
+    return call('update_settings', { changes: { markups: on } }).then(function (settings) {
+      S.settings = settings; fail(); markupsButton();
+      if (!quiet) render();
+    }, fail);
+  }
+  // Starting to annotate shows the markups, so you can see what is already marked.
+  function markupsOn(quiet) { if (S && S.settings && S.settings.markups === false) setMarkups(true, quiet); }
+  function markupsButton() {
+    var b = document.getElementById('markups'), on = !S || S.settings.markups !== false;
+    b.hidden = !S;
+    b.textContent = on ? '◉ Markups on' : '○ Markups off';
+    b.className = 'pill toggle' + (on ? ' on' : '');
+    b.title = on ? 'Your notes, Don’t touch and keep-out zones are coloured on the model. Click for the plain model.'
+      : 'The model is shown plain. Click to colour it by your notes, Don’t touch and keep-out zones.';
+  }
+  // What the colours on the model mean, for the kinds this design has
+  function colourKey() {
+    if (S.settings.markups === false) return h('div', { class: 'legend' }, 'Markups are off, so the model shows no colours.',
+      h('button', { class: 'link', on: { click: function () { setMarkups(true); } } }, 'Show them'));
+    var present = {}, order = ['note', 'change', 'lock', 'keepout', 'label', 'interface', 'question', 'intent', 'fit'];
+    S.annotations.forEach(function (a) { if ((a.tokens || []).length) present[kindsOf(a)[0] || 'note'] = true; });
+    S.locks.forEach(function (l) { present[l.mode === 'keepout' ? 'keepout' : 'lock'] = true; });
+    if (S.regions.some(function (r) { return r.status !== 'suggested'; })) present.label = true;
+    var shown = order.filter(function (k) { return present[k]; });
+    if (!shown.length) return null;
+    return h('div', { class: 'legend' }, 'On the model:', shown.map(function (k) { return h('span', { class: 'tag' }, dot(k), kindName(k)); }));
+  }
+  // "2 edges and 1 corner on “Bracket”"
+  function summarise(items) {
+    if (items.length === 1 && THING[items[0].type] === 'Body') return 'Body' + (items[0].name ? ' “' + items[0].name + '”' : '');
+    var counts = {}, order = [], bodies = {};
+    items.forEach(function (i) {
+      var k = THING[i.type] || THING[i.geometry] || 'Item';
+      if (!counts[k]) { counts[k] = 0; order.push(k); }
+      counts[k]++;
+      if (i.body) bodies[i.body] = true;
+    });
+    var on = Object.keys(bodies);
+    return order.map(function (k) { return counts[k] === 1 ? '1 ' + k.toLowerCase() : counts[k] + ' ' + (PLURAL[k] || k.toLowerCase() + 's'); }).join(' and ') +
+      (on.length === 1 ? ' on “' + on[0] + '”' : on.length > 1 ? ' on ' + on.length + ' bodies' : '');
+  }
+  function fitSelect(value, onchange) {
+    var sel = h('select', { title: 'How tightly the part fits. The offsets come from your Printer profile.' },
+      [h('option', { value: '' }, 'How tight?')].concat(Object.keys((S.profile && S.profile.fits) || {}).map(function (n) {
+        return h('option', { value: n, selected: n === value ? 'selected' : null }, FITS[n] || n);
+      })));
+    if (onchange) sel.addEventListener('change', function () { onchange(sel.value); });
+    return sel;
+  }
+  function addAnnotation(extra) {
+    var args = { kind: active, text: draft, accessory: pickPart, fit_class: pickFit };
+    if (active === 'keepout') args.clear_mm = Number(clearMm);
+    for (var k in (extra || {})) args[k] = extra[k];
+    return call('annotate', args).then(function () {
+      draft = ''; showHistory = false; fail();  // show the queue, where the new request now waits
+      return load().then(function () { readSelection(true); });
+    }, fail);
+  }
+  function annotateBar() {
+    var t = typeOf(active);
+    var chips = h('div', { class: 'chips' }, TYPES.map(function (x) {
+      var b = h('button', { class: 'chip' + (x.id === active ? ' on' : ''), title: x.hint, on: { click: function () {
+        active = x.id; fail(); markupsOn(true); render();
+      } } }, dot(x.id), x.name);
+      if (x.id === active) b.style.borderColor = rgb(colourFor(x.id));
+      return b;
+    }));
+    var text = h('textarea', { placeholder: t.ph }); text.value = draft; text.style.minHeight = '44px';
+    text.addEventListener('input', function () { draft = text.value; });
+    text.addEventListener('focus', function () { markupsOn(true); });
+    var extras = [];
+    if (t.part) {
+      if (partList === null) loadParts('');
+      var ps = h('select', { title: 'A part from the Parts tab, with its dimensions. Leave it empty and describe the part above if it is not there.' },
+        [h('option', { value: '' }, 'Which part? (optional)')].concat((partList || []).map(function (x) {
+        return h('option', { value: x.id, selected: x.id === pickPart ? 'selected' : null }, x.name); })));
+      ps.addEventListener('change', function () { pickPart = ps.value; });
+      extras.push(ps);
+    }
+    if (t.fit) extras.push(fitSelect(pickFit, function (v) { pickFit = v; }));
+    if (t.id === 'keepout') {
+      var dist = h('input', { type: 'number', min: '0.1', step: '0.5', value: clearMm, title: 'For a picked face. A picked body reserves the space it fills.' });
+      dist.addEventListener('input', function () { clearMm = dist.value; });
+      extras.push(h('label', { class: 'dim inline' }, 'Keep clear for', dist, 'mm in front of a picked face'));
+    }
+    return h('div', { class: 'bar' }, chips, h('div', { class: 'dim' }, t.hint), pickRow(t.pick), selEl, text,
+      extras.length ? h('div', { class: 'row' }, extras) : null,
+      btn(t.add, function () { addAnnotation(); }, 'primary big'),
+      more('More', flat([
+        t.geometry ? null : btn('Apply to the whole design instead of the selection', function () { addAnnotation({ whole: true }); }, 'small'),
+        btn('Record measurement between two selected entities', function () { act('measure', { text: draft }); }, 'small'),
+        h('p', { class: 'help' }, 'Constraint on a named parameter, e.g. “must stay ≥ 2 mm”. Type it above, choose the parameter:'), parameterRule(),
+        h('p', { class: 'help' }, 'Keep-out zone typed as a box in model coordinates, mm: min X, Y, Z then max X, Y, Z:'), boxForm(),
+        btn('Detect features automatically (holes, pockets, bosses…)', function () { act('detect_regions'); }, 'small'),
+        btn('Ask Claude to name the features of this part', function () { ask('label'); }, 'small')
+      ])));
+  }
+  function parameterRule() {
+    var pick = h('select', null, h('option', { value: '' }, 'Choose a parameter…'));
+    call('parameters').then(function (ps) { ps.forEach(function (p) { pick.appendChild(h('option', { value: p.name }, p.name + ' = ' + p.expression)); }); }, function () {});
+    return h('div', { class: 'row' }, pick, btn('Add constraint', function () { act('add_parameter_rule', { parameter: pick.value, text: draft }, function () { draft = ''; }); }, 'small'));
+  }
+  function boxForm() {
+    var box = field('e.g. 0, 0, 0, 10, 10, 5');
+    return h('div', { class: 'row' }, box, btn('Add box', function () {
+      var nums = box.value.split(',').map(Number);
+      if (nums.length !== 6 || nums.some(isNaN)) return fail('Enter six numbers separated by commas.');
+      act('add_lock', { mode: 'keepout', reason: draft, box_mm: nums }, function () { draft = ''; });
+    }, 'small'));
+  }
+  function startBox() {
+    var desc = h('textarea', { placeholder: 'Describe the part: what it does, what it holds or mounts to, key sizes, how it is made.' });
+    desc.style.minHeight = '70px'; desc.value = descDraft;
+    desc.addEventListener('input', function () { descDraft = desc.value; });
+    return h('details', { open: S.annotations.length ? null : 'open' }, h('summary', null, 'Describe a new part'),
+      desc, btn('Send description to Claude', function () {
+        call('ask_claude', { kind: 'build', note: desc.value }).then(function () { descDraft = ''; fail(); load(); }, fail);
+      }, 'primary big'));
+  }
+  function ask(kind) { call('ask_claude', { kind: kind }).then(function () { fail(); load(); }, fail); }
+
+  // ---------- the queue: what needs your answer, what you asked for, what is protected and named
+  var expanded = {};
+  function light(state, title) { return h('span', { class: 'light ' + state, title: title || '' }); }
+  function row(o) {
+    var el = h('div', { class: 'q ' + (o.cls || '') });
+    el.appendChild(o.light || light(''));
+    el.appendChild(h('div', { class: 'qb' }, h('div', { class: 'qt' }, o.text), o.sub ? h('div', { class: 'qs' }, o.sub) : null));
+    var actions = h('div', { class: 'qa' }, o.actions || []);
+    if (o.colour) {
+      var d = h('span', { class: 'dot' + (o.hollow ? ' zone' : ''), title: o.kind || '' });
+      if (o.hollow) d.style.borderColor = rgb(o.colour); else d.style.background = rgb(o.colour);
+      actions.appendChild(d);
+    }
+    if (o.more) actions.appendChild(btn(expanded[o.id] ? '▾' : '⋯', function () { expanded[o.id] = !expanded[o.id]; render(); }, 'small'));
+    el.appendChild(actions);
+    if (o.more && expanded[o.id]) el.appendChild(h('div', { class: 'qx' }, o.more()));
+    return hover(el, o.tokens, o.colour, o.zones);
+  }
+  // Keep-out zones: the space each reserves, in words and as shapes to draw.
+  function num(v) { return String(Math.round(Number(v) * 100) / 100); }
+  function lc(s) { return s.charAt(0).toLowerCase() + s.slice(1); }
+  function lockOf(a) {
+    var ids = a.parses.map(function (p) { return p.id; });
+    return S.locks.filter(function (l) { return ids.indexOf(l.parse_id) >= 0; })[0] || null;
+  }
+  function zonesOf(l) {
+    var zones = ((l && l.zones) || []).slice(), b = l && l.box_mm;
+    if (b) zones.push({ shape: 'box', center_mm: [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2], x_dir: [1, 0, 0], y_dir: [0, 1, 0],
+      size_mm: [b[3] - b[0], b[4] - b[1], b[5] - b[2]] });
+    return zones;
+  }
+  function zoneWords(l) {
+    if (!l) return '';
+    if (l.box_mm) return 'Box from (' + l.box_mm.slice(0, 3).map(num).join(', ') + ') to (' + l.box_mm.slice(3).map(num).join(', ') + ') mm';
+    if (l.zones && l.zones.length) return num(l.clear_mm) + ' mm clear in front of ' + lc(where(l));
+    return 'The space filled by ' + lc(where(l));
+  }
+  function occupied(l) {
+    var hits = l && S.last_verify ? (S.last_verify.keepout_intrusions || []).filter(function (x) { return x.id === l.id; }) : [];
+    return hits.length ? 'Not empty now: ' + hits.map(function (x) { return (x.body_name || 'a body') + ' (' + num(x.volume_mm3) + ' mm³)'; }).join(', ') : '';
+  }
+  function okNo(yes, no, yesLabel, noLabel) {
+    return [btn(yesLabel || 'OK', yes, 'small primary'), btn(noLabel || 'No', no, 'small')];
+  }
+  function claudeNeeds() {
+    var rows = [];
+    (S.proposals || []).forEach(function (p) {
+      if (p.status !== 'pending') return;
+      rows.push(row({ light: light('ask'), text: 'Claude wants to: ' + p.summary, sub: p.steps.join(' · '),
+        actions: okNo(function () { act('decide_proposal', { id: p.id, approve: true }); }, function () { act('decide_proposal', { id: p.id, approve: false }); }, 'Go ahead', 'Not yet') }));
+    });
+    S.lock_approvals.forEach(function (o) {
+      rows.push(row({ light: light('ask'), colour: colourFor('lock'), text: 'Claude wants to change something marked Don’t touch', sub: o.description,
+        actions: okNo(function () { act('decide_override', { id: o.id, approve: true }); }, function () { act('decide_override', { id: o.id, approve: false }); }, 'Allow once', 'No') }));
+    });
+    S.questions.forEach(function (q) {
+      rows.push(row({ light: light('ask'), colour: colourFor('question'), text: 'Claude asks: ' + (q.text || q.note || ''), sub: 'Answer in the Claude chat', tokens: q.tokens,
+        actions: [btn('Answered', function () { act(q.kind === 'review' ? 'close_review_comment' : 'resolve', { id: q.id, note: 'answered' }); }, 'small')] }));
+    });
+    S.locks.forEach(function (l) {
+      if (l.status !== 'suggested') return;
+      var keep = l.mode === 'keepout';
+      rows.push(row({ light: light('ask'), colour: colourFor(keep ? 'keepout' : 'lock'), hollow: keep, tokens: l.tokens, zones: keep ? zonesOf(l) : null,
+        text: keep ? 'Claude wants to reserve this space as a keep-out zone' : 'Claude wants to mark this Don’t touch',
+        sub: [l.reason, keep ? zoneWords(l) : where(l), 'already protected meanwhile'].filter(Boolean).join(' · '),
+        actions: okNo(function () { act('confirm', { id: l.parse_id || l.id }); }, function () { act(l.parse_id ? 'reject' : 'remove_lock', { id: l.parse_id || l.id }); }) }));
+    });
+    S.regions.forEach(function (r) {
+      if (r.status !== 'suggested') return;
+      rows.push(row({ light: light('ask'), colour: colourFor('label'), tokens: r.tokens,
+        text: (r.source === 'rule' ? 'Detected: ' : 'Claude suggests the name: ') + r.name, sub: r.function || '',
+        actions: okNo(function () { act('confirm', { id: r.id }); }, function () { act('reject', { id: r.id }); }) }));
+    });
+    S.rules.forEach(function (r) {
+      if (r.status !== 'proposed') return;
+      rows.push(row({ light: light('ask'), text: 'Claude suggests a standing rule: ' + r.text,
+        actions: okNo(function () { act('decide_rule', { id: r.id, keep: true }); }, function () { act('decide_rule', { id: r.id, keep: false }); }) }));
+    });
+    return rows;
+  }
+  function kindsOf(a) {
+    return a.parses.filter(function (p) { return p.status !== 'rejected'; }).map(function (p) { return p.type === 'lock' && p.mode === 'keepout' ? 'keepout' : p.type; });
+  }
+  // Done: resolved, or every part of it that asked for work was (worked out by the add-in).
+  function isDone(a) { return a.done || a.status === 'resolved'; }
+  function doneAt(a) {
+    var t = a.resolved || '';
+    a.parses.forEach(function (p) { if (p.resolved && p.resolved > t) t = p.resolved; });
+    return t || a.created || '';
+  }
+  function howDone(a) {  // what Claude (or you) said when marking it done
+    var how = [a.resolution].concat(a.parses.map(function (p) { return p.resolution; })).filter(Boolean);
+    return how.filter(function (x, i) { return how.indexOf(x) === i; }).join('; ');
+  }
+  function ago(iso) {
+    var then = Date.parse(iso || ''), s = (Date.now() - then) / 1000, d;
+    if (isNaN(then)) return '';
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.round(s / 60) + ' min ago';
+    if (s < 86400) return Math.round(s / 3600) + ' h ago';
+    if (s < 7 * 86400) { d = Math.round(s / 86400); return d + (d === 1 ? ' day ago' : ' days ago'); }
+    return 'on ' + new Date(then).toLocaleDateString();
+  }
+  // standing: a name, Don't touch or keep-out note. It stays in force, so it is never "done".
+  function noteRow(a, standing) {
+    var kinds = kindsOf(a), main = kinds[0] || 'note', done = !standing && isDone(a);
+    var byClaude = a.parses.filter(function (p) { return p.by === 'claude' && p.status !== 'rejected'; });
+    var sub;
+    if (byClaude.length) sub = 'Claude read this as: ' + byClaude.map(function (p) {
+      return (p.mode === 'keepout' ? 'keep-out zone' : (MEANS[p.type] || p.type).toLowerCase()) + (p.text && p.text !== a.text ? ' — ' + p.text : ''); }).join('; ');
+    else if (kinds.length) sub = kinds.map(kindName).join(', ');
+    else if (a.rule) sub = 'Rule on parameter ' + a.rule.parameter;
+    else if (a.measure) sub = 'Measurement';
+    else sub = '';
+    // Say where the request stands in words, not just with a coloured light.
+    if (done) sub = ['Done ' + ago(doneAt(a)), howDone(a), sub].filter(Boolean).join(' · ');
+    else if (!a.seen) sub = 'Not read by Claude yet' + (sub ? ' · ' + sub : '');
+    else if (!byClaude.length) sub = 'Read by Claude' + (sub ? ' · ' + sub : '');
+    var extras = a.parses.filter(function (p) { return p.accessory || p.fit_class; }).map(function (p) { return [p.accessory, FITS[p.fit_class] || p.fit_class].filter(Boolean).join(', '); });
+    if (extras.length) sub += ' · ' + extras.join(' · ');
+    var zone = main === 'keepout' ? lockOf(a) : null;
+    if (zone) sub += ' · ' + zoneWords(zone) + (occupied(zone) ? ' · ⚠ ' + occupied(zone) : '');
+    return row({ id: a.id, cls: done ? 'faded' : '', tokens: a.tokens, zones: zone ? zonesOf(zone) : null, hollow: main === 'keepout',
+      colour: colourFor(main), kind: kindName(main),
+      light: done ? light('', 'Done') : light(a.seen ? 'green' : 'red', a.seen ? 'Claude has read this' : 'Claude has not read this yet'),
+      text: a.text, sub: sub,
+      more: function () {
+        var nodes = [h('div', { class: 'qs' }, a.origin === 'description' ? 'Part description' : 'On: ' + where(a))];
+        byClaude.forEach(function (p) {
+          var pick = h('select', null, Object.keys(MEANS).map(function (t) { return h('option', { value: t, selected: t === p.type ? 'selected' : null }, MEANS[t]); }));
+          pick.style.width = 'auto';
+          pick.addEventListener('change', function () { act('correct', { id: p.id, fields: { type: pick.value } }); });
+          nodes.push(h('div', { class: 'qs' }, 'Claude got it wrong? It is a: ', pick, btn('Remove this reading', function () { act('reject', { id: p.id }); }, 'small')));
+        });
+        nodes.push(h('div', null, done || standing ? null : btn('Mark done', function () { act('resolve', { id: a.id, note: 'Marked done by you' }); }, 'small'),
+          btn('Delete', function () { act('delete', { id: a.id }); }, 'small danger')));
+        return nodes;
+      } });
+  }
+  // The request queue: what you asked for that is not done yet. Done requests move to the history, one click away.
+  var showHistory = false;
+  function requests(queue, history) {
+    var list = showHistory ? history : queue;
+    var toggle = showHistory
+      ? h('button', { class: 'link', on: { click: function () { showHistory = false; render(); } } }, '‹ Back to queue')
+      : h('button', { class: 'link', title: 'Requests that are done', on: { click: function () { showHistory = true; render(); } } },
+        'History' + (history.length ? ' (' + history.length + ')' : ''));
+    var out = [h('div', { class: 'sec' }, h('span', null, showHistory ? 'Request history' : 'Request queue', h('span', { class: 'ct' }, String(list.length))), toggle)];
+    if (!list.length) out.push(h('div', { class: 'qs' }, showHistory ? 'Nothing done yet. Requests move here when Claude or you mark them done, or when you approve a revision that meets them.'
+      : 'Nothing waiting. Pick geometry above and add a note, or describe a part.'));
+    list.forEach(function (a) {
+      var r = noteRow(a);
+      if (showHistory) r.classList.remove('faded');  // everything here is done: no need to grey it out
+      out.push(r);
+    });
+    return out;
+  }
+  function annotateTab() {
+    var out = [], needs = claudeNeeds();
+    if (needs.length) { out.push(h('div', { class: 'sec' }, h('span', null, 'Claude needs your answer', h('span', { class: 'ct' }, String(needs.length))))); out = out.concat(needs); }
+    (S.proposals || []).forEach(function (p) {
+      if (p.status === 'approved') out.push(row({ light: light('green'), text: 'In progress: ' + p.summary, sub: 'You approved this' }));
+    });
+    out.push(startBox());
+    out.push(annotateBar());
+    out.push(btn('Send to Claude', function () { ask('check'); }, 'big'));
+    out.push(colourKey());
+
+    var mine = S.annotations.filter(function (a) { return a.author !== 'claude'; });
+    var only = function (kind) { return function (a) { var k = kindsOf(a); return k.length && k.every(function (x) { return x === kind; }); }; };
+    var isLock = only('lock'), isKeep = only('keepout'), isName = only('label');
+    var isContext = function (a) { return !!(a.rule || a.measure) || only('intent')(a); };  // never "done": nothing to do
+    var standing = function (a) { return isLock(a) || isKeep(a) || isName(a) || isContext(a); };  // listed below, in their own sections
+    var queue = mine.filter(function (a) { return !standing(a) && !isDone(a); });
+    var history = mine.filter(function (a) { return !standing(a) && isDone(a); }).sort(function (x, y) {
+      return doneAt(x) < doneAt(y) ? 1 : doneAt(x) > doneAt(y) ? -1 : 0; });  // most recently done first
+    out = out.concat(requests(queue, history));
+
+    // Two kinds of protection, listed apart: frozen geometry, and space kept empty.
+    [['Don’t touch', 'lock', isLock], ['Keep-out zones', 'keepout', isKeep]].forEach(function (s) {
+      var mode = s[1], keep = mode === 'keepout';
+      var notes = mine.filter(s[2]);
+      var bare = S.locks.filter(function (l) { return !l.parse_id && l.status !== 'suggested' && (l.mode || 'lock') === mode; });
+      if (!notes.length && !bare.length) return;
+      out.push(h('div', { class: 'sec' }, h('span', null, s[0], h('span', { class: 'ct' }, String(notes.length + bare.length)))));
+      notes.forEach(function (a) { out.push(noteRow(a, true)); });
+      bare.forEach(function (l) {
+        var busy = keep ? occupied(l) : '';
+        out.push(row({ id: l.id, tokens: l.tokens, zones: keep ? zonesOf(l) : null, colour: colourFor(mode), hollow: keep,
+          light: light(busy ? 'ask' : 'green', busy || 'Enforced'),
+          text: l.reason || (keep ? 'Keep this space empty' : 'Do not change'),
+          sub: (keep ? zoneWords(l) : where(l)) + (busy ? ' · ⚠ ' + busy : ''),
+          more: function () { return [btn(keep ? 'Remove' : 'Unfreeze', function () { act('remove_lock', { id: l.id }); }, 'small danger')]; } }));
+      });
+    });
+    var names = mine.filter(isName);
+    var regions = S.regions.filter(function (r) { return r.status !== 'suggested'; });
+    if (names.length + regions.length) {
+      out.push(h('div', { class: 'sec' }, h('span', null, 'Names', h('span', { class: 'ct' }, String(names.length + regions.length)))));
+      names.forEach(function (a) { out.push(noteRow(a, true)); });
+      regions.forEach(function (r) {
+        out.push(row({ id: r.id, tokens: r.tokens, colour: colourFor('label'), light: light('green', 'Confirmed'), text: r.name,
+          sub: [where(r), r.function].filter(Boolean).join(' · '),
+          more: function () {
+            var rename = field('New name');
+            return [h('div', { class: 'row' }, rename, btn('Rename', function () { if (rename.value) act('correct', { id: r.id, fields: { name: rename.value } }); }, 'small'),
+              btn('Delete', function () { act('reject', { id: r.id }); }, 'small danger'))];
+          } }));
+      });
+    }
+    var context = mine.filter(isContext);
+    if (context.length) {
+      out.push(h('div', { class: 'sec' }, h('span', null, 'Intent and rules', h('span', { class: 'ct' }, String(context.length)))));
+      context.forEach(function (a) { out.push(noteRow(a, true)); });
+    }
+    var notes = S.annotations.filter(function (a) { return a.author === 'claude' && !isDone(a); });
+    if (notes.length) {
+      out.push(h('div', { class: 'sec' }, h('span', null, 'Notes from Claude', h('span', { class: 'ct' }, String(notes.length)))));
+      notes.forEach(function (a) {
+        out.push(row({ id: a.id, tokens: a.tokens, colour: colourFor(kindsOf(a)[0] || 'note'), light: light('green'), text: a.text, sub: 'On: ' + where(a),
+          more: function () { return [btn('Delete', function () { act('delete', { id: a.id }); }, 'small danger')]; } }));
+      });
+    }
+    return out;
+  }
+  function lockCheck() {
+    var v = S.last_verify, bad = v && !v.ok;
+    var out = flat([heading('Don’t touch and keep-out zones', 'Checks that everything marked Don’t touch is exactly as it was, and that every keep-out zone is still empty.')]);
+    out.push(h('div', null, btn('Check now', function () { act('verify_locks'); }, 'small'),
+      v ? h('span', { class: 'pill ' + (bad ? 'bad' : 'ok') }, bad ? 'Problem found' : 'All kept') : null));
+    (v ? v.violations : []).forEach(function (x) {
+      var c = hover(h('div', { class: 'card' }), [x.token], S.colors.kinds.lock.rgb); c.style.borderLeftColor = rgb(S.colors.kinds.lock.rgb);
+      c.appendChild(h('div', { class: 'title' }, x.change === 'removed' ? 'Something marked Don’t touch was deleted' : 'Something marked Don’t touch was changed' +
+        (x.fields.length ? ' (' + x.fields.join(', ').replace(/_mm2|_mm3|_mm/g, '') + ')' : '')));
+      c.appendChild(h('div', { class: 'dim' }, x.reason || ''));
+      c.appendChild(btn('Accept the change as the new reference', function () { act('accept_lock_change', { id: x.lock_id }); }, 'small'));
+      out.push(c);
+    });
+    (v ? v.keepout_intrusions : []).forEach(function (x) {
+      var zone = S.locks.filter(function (l) { return l.id === x.id; })[0];
+      var c = hover(h('div', { class: 'card' }), [x.body_token], S.colors.kinds.keepout.rgb, zonesOf(zone)); c.style.borderLeftColor = rgb(S.colors.kinds.keepout.rgb);
+      c.appendChild(h('div', { class: 'title' }, '“' + (x.body_name || 'A body') + '” has ' + num(x.volume_mm3) + ' mm³ inside a keep-out zone'));
+      c.appendChild(h('div', { class: 'dim' }, [x.reason, zone ? zoneWords(zone) : ''].filter(Boolean).join(' · ')));
+      out.push(c);
+    });
+    return out;
+  }
+
+  // ---------- Parts
+  function loadParts(q) { call('accessory_list', { query: q || '' }).then(function (r) { partList = r; render(); }, fail); }
+  function openPart(id) { call('accessory_get', { id: id }).then(function (r) { part = r; fail(); render(); }, fail); }
+  function parts() {
+    if (partList === null) { loadParts(''); return [h('p', { class: 'help' }, 'Loading…')]; }
+    if (part) return partDetail();
+    var q = field('Search, e.g. servo');
+    q.addEventListener('change', function () { loadParts(q.value); });
+    var out = flat([heading('Off-the-shelf components', 'Servos, bearings, fasteners and other purchased parts. Claude sizes the pockets, holes and mounts that hold them from these dimensions, so each value carries its source and whether you have verified it.'), q]);
+    partList.forEach(function (p) {
+      out.push(h('div', { class: 'card click', on: { click: function () { openPart(p.id); } } }, h('div', { class: 'title' }, p.name),
+        h('div', { class: 'dim' }, p.envelope_mm ? p.envelope_mm.join(' × ') + ' mm' : 'No envelope dimensions yet')));
+    });
+    var id = field('Component name, e.g. NEMA 17 stepper');
+    out.push(more('Add a component', [h('div', { class: 'row' }, id, btn('Add', function () {
+      if (!id.value) return;
+      var key = id.value.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      call('accessory_save', { id: key, fields: { name: id.value } }).then(function () { partList = null; openPart(key); }, fail);
+    })), h('p', { class: 'help' }, 'You can also give Claude a datasheet, a dimensioned drawing or a STEP file, or state dimensions in chat. It records each value with its source for you to verify here.')]));
+    if (S.accessories_in_design.length) {
+      out = out.concat(heading('Already in this design', null));
+      S.accessories_in_design.forEach(function (r) { var c = card(r, S.colors.kinds.interface.rgb); c.appendChild(h('div', { class: 'title' }, r.name)); out.push(c); });
+    }
+    return out;
+  }
+  function partDetail() {
+    var out = [btn('‹ All parts', function () { part = null; render(); }, 'small'), h('h2', null, part.name), h('p', { class: 'help' }, part.description || '')];
+    var rows = [];
+    ['dimensions', 'specs'].forEach(function (group) {
+      Object.keys(part[group]).forEach(function (name) {
+        var u = part[group][name].use;
+        if (!u) return;
+        rows.push(h('tr', null, h('td', null, name.replace(/_/g, ' ')), h('td', null, h('b', null, u.value + ' ' + (u.unit || ''))),
+          h('td', null, FROM[u.source] || u.source, h('br'), u.confirmed ? h('span', { class: 'pill ok' }, 'Verified') : h('span', { class: 'pill warn' }, 'Unverified'),
+            u.source === 'measured' ? null : h('div', null, u.confirmed ? null : btn('Accept value', function () {
+              call('accessory_approve', { id: part.id, group: group, name: name }).then(function () { openPart(part.id); }, fail); }, 'small'),
+              btn('I measured it', function () {
+                call('accessory_approve', { id: part.id, group: group, name: name, as_measured: true }).then(function () { openPart(part.id); }, fail); }, 'small')))));
+      });
+    });
+    out.push(viewer(part));
+    out.push(h('table', null, h('tr', null, h('th', null, 'Dimension'), h('th', null, 'Value in use'), h('th', null, 'Source')), rows));
+    var name = field('Dimension, e.g. length'), value = field('Value', 'number'), unit = field('Unit', 'text', 'mm');
+    out = out.concat(heading('Enter a caliper measurement', 'Datasheet values are nominal and clones vary. A value you measure always overrides every other source.'));
+    out.push(h('div', { class: 'row' }, name, value, unit), btn('Save measurement', function () {
+      call('accessory_set_value', { id: part.id, group: 'dimensions', name: name.value.trim().toLowerCase().replace(/\s+/g, '_'), value: value.value, unit: unit.value, source: 'measured' })
+        .then(function () { partList = null; openPart(part.id); }, fail);
+    }, 'primary'));
+    if (part.keepouts.length) out.push(h('p', { class: 'help' }, 'Keep-out zones: ' + part.keepouts.map(function (k) { return k.name; }).join(', ')));
+    if (part.interfaces.length) out.push(h('p', { class: 'help' }, 'Where things fit it: ' + part.interfaces.map(function (k) { return k.name + ' (' + (FITS[k.fit_class] || k.fit_class || 'no fit chosen') + ')'; }).join(', ')));
+    out = out.concat(heading('Insert as reference body', 'Places a translucent envelope of this component in the working copy, with its keep-out zones and the places parts fit it, for Claude to design around.'));
+    out.push(btn('Insert into the design', function () { act('accessory_insert', { id: part.id }); }, 'primary big'));
+    return out;
+  }
+
+  // ---------- 3D inspection view of a component, drawn from its recorded values
+  function viewer(p) {
+    function use(n) { var d = p.dimensions[n]; return d && d.use ? d.use : null; }
+    var L = use('length'), W = use('width'), Hh = use('height'), OD = use('outer_diameter'), bore = use('bore');
+    if (!(L && W && Hh)) return h('p', { class: 'help' }, 'Enter length, width and height to get a 3D view.');
+    var l = L.value, w = W.value, ht = Hh.value, lines = [], dims = [], big = Math.max(l, w, ht), g = big * 0.16;
+    function seg(a, b, col, dash) { lines.push({ a: a, b: b, col: col, dash: dash }); }
+    function box(x0, y0, z0, x1, y1, z1, col, dash) {
+      var c = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+      [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(function (e) { seg(c[e[0]], c[e[1]], col, dash); });
+    }
+    function ring(cx, cy, z, r, col, dash) {
+      for (var i = 0; i < 28; i++) {
+        var a0 = i / 28 * 2 * Math.PI, a1 = (i + 1) / 28 * 2 * Math.PI;
+        seg([cx + r * Math.cos(a0), cy + r * Math.sin(a0), z], [cx + r * Math.cos(a1), cy + r * Math.sin(a1), z], col, dash);
+      }
+    }
+    function dim(a, b, name, u, text) { dims.push({ a: a, b: b, text: text || (name + ' ' + u.value + ' ' + (u.unit || 'mm')), ok: u ? u.confirmed : null }); }
+    var notes = [];
+    if (OD) {  // round part: bearing, bushing, motor can
+      var r = OD.value / 2;
+      ring(l / 2, w / 2, 0, r, 'body'); ring(l / 2, w / 2, ht, r, 'body');
+      [0, 1, 2, 3].forEach(function (i) { var a = i * Math.PI / 2; seg([l / 2 + r * Math.cos(a), w / 2 + r * Math.sin(a), 0], [l / 2 + r * Math.cos(a), w / 2 + r * Math.sin(a), ht], 'body'); });
+      if (bore) { ring(l / 2, w / 2, 0, bore.value / 2, 'body'); ring(l / 2, w / 2, ht, bore.value / 2, 'body');
+        dim([l / 2 - bore.value / 2, w / 2, ht], [l / 2 + bore.value / 2, w / 2, ht], 'bore Ø', bore); }
+      dim([l / 2 - r, -g, 0], [l / 2 + r, -g, 0], 'outer Ø', OD);
+    } else {
+      box(0, 0, 0, l, w, ht, 'body');
+      dim([0, -g, 0], [l, -g, 0], 'length', L);
+      dim([l + g, 0, 0], [l + g, w, 0], 'width', W);
+    }
+    dim([-g, -g, 0], [-g, -g, ht], 'height', Hh);
+    var TL = use('tab_length'), TT = use('tab_thickness'), top = ht;
+    if (TL && TT && !OD) {
+      var z0 = ht * 0.62, x0 = (l - TL.value) / 2;
+      box(x0, 0, z0, x0 + TL.value, w, z0 + TT.value, 'body', true); top = z0 + TT.value;
+      dim([x0, w + g, z0], [x0 + TL.value, w + g, z0], 'tab length', TL);
+      notes.push('Mounting tab height along the body is not in the data, so its position is approximate (dashed).');
+    }
+    var hp = p.hole_pattern || {}, MH = use('mount_hole_diameter');
+    if (hp.spacing_x_mm && hp.spacing_y_mm) {
+      var sx = hp.spacing_x_mm, sy = hp.spacing_y_mm, hr = (MH ? MH.value : 3) / 2;
+      [-1, 1].forEach(function (i) { [-1, 1].forEach(function (j) { ring(l / 2 + i * sx / 2, w / 2 + j * sy / 2, top, hr, 'body'); }); });
+      dims.push({ a: [l / 2 - sx / 2, w / 2 - sy / 2, top], b: [l / 2 + sx / 2, w / 2 - sy / 2, top], text: 'holes ' + sx + ' mm', ok: null });
+      dims.push({ a: [l / 2 + sx / 2, w / 2 - sy / 2, top], b: [l / 2 + sx / 2, w / 2 + sy / 2, top], text: sy + ' mm', ok: null });
+    }
+    (p.keepouts || []).forEach(function (k) { if (k.box_mm) { var b = k.box_mm; box(b[0], b[1], b[2], b[3], b[4], b[5], 'keep'); } });
+    if ((p.keepouts || []).length) notes.push('Red: keep-out zones.');
+
+    var CW = 320, CH = 250, cv = h('canvas', { width: CW * 2, height: CH * 2 }), yaw = -0.6, pitch = 0.45, ctx = null;
+    cv.style.cssText = 'width:100%;max-width:' + CW + 'px;border:1px solid var(--line);border-radius:8px;cursor:grab;touch-action:none;display:block;margin:6px 0';
+    try { ctx = cv.getContext('2d'); } catch (e) {}
+    function draw() {
+      if (!ctx) return;
+      var ink = getComputedStyle(document.body).color || '#888', scale = Math.min(CW, CH) * 1.05 / (big + 2 * g);
+      var COL = { body: ink, keep: '#d23b3b' };
+      function pr(pt) {
+        var x = pt[0] - l / 2, y = pt[1] - w / 2, z = pt[2] - ht / 2;
+        var xr = x * Math.cos(yaw) - y * Math.sin(yaw), yr = x * Math.sin(yaw) + y * Math.cos(yaw);
+        return [CW + xr * scale * 2, CH - (z * Math.cos(pitch) + yr * Math.sin(pitch)) * scale * 2];
+      }
+      ctx.clearRect(0, 0, CW * 2, CH * 2); ctx.lineWidth = 2.5;
+      lines.forEach(function (s) {
+        var a = pr(s.a), b = pr(s.b);
+        ctx.strokeStyle = COL[s.col]; ctx.setLineDash(s.dash ? [8, 6] : []);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      });
+      ctx.setLineDash([]); ctx.font = '600 22px -apple-system, "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+      dims.forEach(function (d) {
+        var a = pr(d.a), b = pr(d.b), col = d.ok === null ? '#2f6fed' : (d.ok ? '#1a9a4b' : '#c2740a');
+        ctx.strokeStyle = ctx.fillStyle = col; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        [a, b].forEach(function (e) { ctx.beginPath(); ctx.arc(e[0], e[1], 5, 0, 2 * Math.PI); ctx.fill(); });
+        ctx.fillText(d.text, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 10);
+      });
+    }
+    var drag = null;
+    cv.addEventListener('pointerdown', function (e) { drag = [e.clientX, e.clientY]; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
+    cv.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      yaw += (e.clientX - drag[0]) * 0.01; pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - drag[1]) * 0.01));
+      drag = [e.clientX, e.clientY]; draw();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { cv.addEventListener(n, function () { drag = null; }); });
+    draw();
+    return h('div', null, cv, h('p', { class: 'help' }, 'Drag to rotate. Green = verified, orange = unverified, blue = reference. Drawn from the values below as a schematic, not the manufacturer’s exact shape. ' + notes.join(' ')));
+  }
+
+  // ---------- Printer
+  function printer() {
+    var p = S.profile || {}, st = S.settings;
+    var pick = h('select', null, S.profiles.map(function (x) { return h('option', { value: x.id, selected: x.id === st.profile ? 'selected' : null }, x.name); }));
+    pick.addEventListener('change', function () { act('update_settings', { changes: { profile: pick.value } }); });
+    var out = flat([heading('Fabrication profile', 'The machine, nozzle and material this part is made with. Claude checks every design against these limits.'), pick]);
+    if (p.error) return out.concat([h('p', { class: 'help' }, p.error)]);
+    out.push(h('p', { class: 'help' }, 'Build volume ' + (p.build_volume_mm || []).join(' × ') + ' mm · minimum wall ' + p.min_wall_mm +
+      ' mm · maximum unsupported overhang ' + p.max_overhang_deg + '° from vertical'));
+    var inputs = {};
+    out = out.concat(heading('Fits and offsets', 'A fit describes how two parts go together. The offset is the amount added to a hole or pocket (or removed from a peg) relative to the size of the mating part. Claude never guesses a clearance: it applies the offset for the fit you specify.'));
+    out.push(h('table', null, h('tr', null, h('th', null, 'Fit'), h('th', null, 'Offset (mm)'), h('th', null, 'Fine-tune')),
+      Object.keys(p.fits || {}).map(function (name) {
+        var f = p.fits[name], label = h('td', null, h('b', null, FITS[name] || name), h('div', { class: 'dim' }, FITHELP[name] || ''));
+        if (f.offset_mm === null || f.offset_mm === undefined) return h('tr', null, label, h('td', { colspan: 2, class: 'dim' }, 'No fixed offset'));
+        inputs[name] = field('', 'number', f.offset_mm); inputs[name].step = '0.05';
+        label.appendChild(h('span', { class: 'pill ' + (f.calibrated ? 'ok' : 'warn') }, f.calibrated ? 'Calibrated' : 'Uncalibrated estimate'));
+        return h('tr', null, label, h('td', null, inputs[name]),
+          h('td', null, btn('+0.05 (was too tight)', function () { act('fit_feedback', { fit_class: name, feedback: 'too tight' }); }, 'small'),
+            btn('−0.05 (was too loose)', function () { act('fit_feedback', { fit_class: name, feedback: 'too loose' }); }, 'small')));
+      })));
+    out.push(btn('Save edited offsets as calibrated', function () {
+      var offsets = {}; Object.keys(inputs).forEach(function (k) { offsets[k] = inputs[k].value; });
+      act('record_calibration', { offsets: offsets });
+    }, 'small'));
+
+    var designed = field('Designed Ø, e.g. 5.00', 'number'), measured = field('Measured Ø, e.g. 4.85', 'number');
+    designed.step = measured.step = '0.01';
+    out = out.concat(heading('Calibrate from a measurement', 'Printed holes usually come out undersize. Print a hole of known diameter, measure it with calipers, and enter both. The dimensional error is applied to every offset above.'));
+    out.push(h('div', { class: 'row' }, designed, measured), btn('Apply measurement', function () {
+      act('print_measurement', { designed_mm: designed.value, measured_mm: measured.value });
+    }, 'primary'), btn('What should I print?', function () { call('calibration_coupon').then(function (r) { coupon = r; render(); }, fail); }, 'small'));
+    var history = (p.measurements || []).slice(-3).map(function (m) {
+      return h('div', { class: 'dim' }, 'Designed ' + m.designed_mm + ' mm, measured ' + m.measured_mm + ' mm: error ' + (m.error_mm > 0 ? '+' : '') + m.error_mm + ' mm');
+    });
+    out = out.concat(history);
+    if (coupon) out.push(h('p', { class: 'help' }, 'Any plain round hole works. For a fuller test, ask Claude to “model the fit calibration coupon”: a plate of holes from ' +
+      coupon.holes[0].diameter_mm + ' to ' + coupon.holes[coupon.holes.length - 1].diameter_mm + ' mm around a ' + coupon.pin_mm +
+      ' mm pin. Try the pin in each hole and set each fit’s offset to the hole that gave that feel.'));
+
+    var sf = field('', 'number', st.safety_factor), up = h('select', null, [['+Z', [0, 0, 1]], ['+Y', [0, 1, 0]], ['+X', [1, 0, 0]], ['−Z', [0, 0, -1]], ['−Y', [0, -1, 0]], ['−X', [-1, 0, 0]]]
+      .map(function (o) { return h('option', { value: JSON.stringify(o[1]), selected: JSON.stringify(o[1]) === JSON.stringify(st.print_up) ? 'selected' : null }, o[0]); }));
+    out.push(more('Safety factor and print orientation', flat([
+      h('p', { class: 'help' }, 'Required safety factor: material strength divided by working stress. Stress checks fail below this. 2 is a common minimum for printed parts.'), sf,
+      h('p', { class: 'help' }, 'Build direction (model axis that points up on the print bed). Overhang checks and layer-direction strength depend on it.'), up,
+      btn('Save', function () { act('update_settings', { changes: { safety_factor: Number(sf.value), print_up: JSON.parse(up.value) } }); })
+    ])));
+
+    var rule = field('e.g. chamfer all bottom edges 0.5 mm');
+    out = out.concat(heading('Project rules', 'Standing design rules for this project. Claude applies them to every revision.'));
+    S.rules.forEach(function (r) {
+      var guess = r.status === 'proposed';
+      out.push(h('div', { class: 'card ' + (guess ? 'pending' : '') }, h('div', { class: 'title' }, r.text),
+        guess ? h('div', { class: 'dim' }, 'Proposed by Claude after a repeated correction.') : null,
+        guess ? btn('✓ Adopt', function () { act('decide_rule', { id: r.id, keep: true }); }, 'small primary') : null,
+        btn('Remove', function () { act('decide_rule', { id: r.id, keep: false }); }, 'small danger')));
+    });
+    out.push(h('div', { class: 'row' }, rule, btn('Add', function () { act('add_rule', { text: rule.value }); })));
+
+    out.push(more('Colour key (interpretation types)', Object.keys(MEANS).map(function (k) {
+      var sw = h('span', null, '■ '); sw.style.color = rgb(S.colors.kinds[k].rgb);
+      return h('div', null, sw, S.colors.kinds[k].icon + ' ' + MEANS[k]);
+    }).concat([h('div', null, dot('keepout'), ' ' + S.colors.kinds.keepout.icon + ' Keep-out zone (space kept empty, drawn see-through)'),
+      h('p', { class: 'help' }, 'Solid: confirmed by you. Pale: Claude’s interpretation, awaiting confirmation. Teal: a note not yet interpreted.')])));
+    return out;
+  }
+
+  // ---------- Review
+  function review() {
+    var r = S.review || { state: 'none' }, copy = S.status.is_working_copy;
+    var stateText = { none: copy ? 'Claude is working in a copy of your design.' : 'No revision yet.',
+      in_review: 'Revision submitted. Awaiting your decision.', approved: 'Revision approved.', sent_back: 'Revision sent back with comments.' }[r.state];
+    var out = flat([heading('Design review', stateText)]);
+    if (S.edit) out.push(h('p', { class: 'help' }, 'Claude is in the middle of: ' + S.edit.description));
+    if (r.summary) out.push(h('div', { class: 'card' }, h('div', { class: 'dim' }, 'Claude’s summary of the revision:'), r.summary));
+    if (copy || r.state !== 'none') {
+      out.push(h('div', { class: 'row' }, btn('✓ Approve', function () { act('decide_review', { approve: true }); }, 'primary'),
+        btn('Send back for changes', function () { act('decide_review', { approve: false }); })));
+      out.push(h('p', { class: 'help' }, 'Approve accepts the working copy as it stands. Send back turns your open comments into Claude’s next task list. Your original document is never modified.'));
+    } else {
+      out.push(h('p', { class: 'help' }, 'Claude saves a working copy before its first edit and only ever modifies that. Once it submits a revision, inspect it here: what changed, whether it meets each requirement, and whether it passes the design checks.'));
+    }
+
+    if (r.checklist && r.checklist.length) {
+      out = out.concat(heading('Requirements', 'Each requirement from your notes, and whether this revision meets it.'));
+      out.push(h('table', null, r.checklist.map(function (i) {
+        return h('tr', null, h('td', null, ICON[i.status] || '❔'), h('td', null, h('b', null, i.requirement), h('br'), h('span', { class: 'dim' }, i.notes || '')));
+      })));
+    }
+    var cmp = S.last_compare;
+    out = out.concat(heading('Changes since the original', cmp ? 'Hover an item to highlight it on the model.' : 'Geometric comparison of the working copy against the state it was copied from.'));
+    out.push(btn(cmp ? 'Recompare' : 'Compare', function () { act('compare'); }, 'small'));
+    if (cmp) {
+      if (cmp.unchanged) out.push(h('p', { class: 'help' }, 'Nothing has changed.'));
+      cmp.bodies_added.forEach(function (b) { out.push(hover(h('div', { class: 'card' }, 'New body: ' + (b.name || '')), [b.token])); });
+      cmp.bodies_removed.forEach(function (b) { out.push(h('div', { class: 'card' }, 'Removed body: ' + (b.name || ''))); });
+      cmp.bodies_changed.forEach(function (b) {
+        var n = b.faces_changed.length + b.faces_added.length + b.faces_removed.length, dv = b.volume_change_mm3;
+        out.push(hover(h('div', { class: 'card' }, h('b', null, (b.name || 'Body') + ' was changed'), h('div', { class: 'dim' },
+          n + ' face' + (n === 1 ? '' : 's') + ' affected' + (dv !== undefined ? ' · ' + (dv >= 0 ? 'material added: ' : 'material removed: ') + Math.abs(dv) + ' mm³' : ''))),
+          b.faces_changed.concat(b.faces_added)));
+      });
+    }
+    out = out.concat(heading('Design checks', S.last_checks ? null : 'Manufacturability and integrity: build volume, wall thickness, overhangs, interference, fits assigned, locks and keep-outs respected.'));
+    out.push(btn(S.last_checks ? 'Run again' : 'Run the checks', function () { act('run_checks'); }, 'small'));
+    (S.last_checks ? S.last_checks.results : []).forEach(function (c) {
+      out.push(hover(h('div', { class: 'card' }, (ICON[c.status] || '') + ' ', h('b', null, CHECKS[c.check] || c.check), h('div', { class: 'dim' }, c.detail)), c.tokens));
+    });
+
+    out = out.concat(lockCheck());
+    var sev = h('select', null, Object.keys(COMMENT).map(function (s) { return h('option', { value: s }, S.colors.review[s].icon + ' ' + COMMENT[s]); }));
+    var text = h('textarea', { placeholder: 'Pick the geometry, then state the issue.\ne.g. “edge distance on this hole is under 2× diameter”.' });
+    var always = h('input', { type: 'checkbox' });
+    out = out.concat(heading('Review comments', 'Pin an issue to the geometry it concerns. Claude must respond to each one; only you can close it.'));
+    out.push(pickRow(), selEl, text, sev, h('label', { class: 'dim' }, always, ' Also adopt as a project rule'),
+      btn('Add comment', function () {
+        act('add_review_comment', { severity: sev.value, text: text.value, save_as_rule: always.checked }, function () { readSelection(true); });
+      }, 'primary big'));
+    S.review_comments.forEach(function (c) {
+      var k = S.colors.review[c.severity], closed = c.status === 'closed', el = card(c, k.rgb, closed ? 'faded' : '');
+      el.appendChild(h('div', { class: 'title' }, k.icon + ' ' + c.text));
+      el.appendChild(h('div', { class: 'dim' }, 'On: ' + where(c)));
+      if (c.response) el.appendChild(h('div', { class: 'reading' }, h('b', null, 'Claude replied: '), c.response));
+      el.appendChild(closed ? btn('Reopen', function () { act('close_review_comment', { id: c.id, reopen: true }); }, 'small')
+        : btn('Close', function () { act('close_review_comment', { id: c.id }); }, 'small'));
+      out.push(el);
+    });
+
+    out.push(more('Decision log (' + S.decisions.length + ')', [
+      S.decisions.length ? null : h('p', { class: 'help' }, 'Every dimension Claude chooses, its value, and the requirement or rule that produced it.'),
+      h('table', null, S.decisions.slice().reverse().map(function (d) {
+        var v = d.value === undefined || d.value === null ? '' : (typeof d.value === 'object' ? JSON.stringify(d.value) : d.value) + ' ' + (d.unit || '');
+        return h('tr', null, h('td', null, h('b', null, d.what)), h('td', null, v), h('td', { class: 'dim' }, d.reason));
+      }))]));
+    if (S.refinements.length) {
+      out.push(more('Sketch refinements (' + S.refinements.length + ')', S.refinements.map(function (f) {
+        return hover(h('div', { class: 'card' }, h('table', null, f.changes.map(function (c) {
+          return h('tr', null, h('td', null, h('b', null, c.what)), h('td', null, (c.from || '—') + ' → ' + (c.to || '—')), h('td', { class: 'dim' }, c.why));
+        }))), f.tokens);
+      })));
+    }
+    var td = field('Test, e.g. 2 kg static load on the bracket arm'), to = field('Result');
+    out.push(more('Physical test log (' + (S.tests || []).length + ')', [
+      h('p', { class: 'help' }, 'Analysis guides the design; a test confirms it. Record load tests and fit checks on the printed part.'),
+      td, to, btn('Save result', function () { act('log_test', { description: td.value, outcome: to.value }); })
+    ].concat((S.tests || []).slice().reverse().map(function (t) { return h('div', { class: 'card' }, h('b', null, t.description), h('div', { class: 'dim' }, t.outcome)); }))));
+    return out;
+  }
+
+  // ---------- frame
+  var VIEWS = { Annotate: annotateTab, Parts: parts, Printer: printer, Check: review };
+  function render() {
+    var nav = document.getElementById('tabs'); nav.textContent = '';
+    var open = S ? S.review_comments.filter(function (c) { return c.status !== 'closed'; }).length : 0;
+    var counts = S ? { Annotate: askCount(),
+      Check: (S.last_verify && !S.last_verify.ok ? 1 : 0) + open + (S.review && S.review.state === 'in_review' ? 1 : 0) } : {};
+    TABS.forEach(function (t) {
+      nav.appendChild(h('button', { class: t === tab ? 'on' : '', on: { click: function () { tab = t; fail(); render(); } } }, t,
+        counts[t] ? h('span', { class: 'n' }, counts[t]) : null));
+    });
+    view.textContent = '';
+    strip();
+    markupsButton();
+    if (!S) return;
+    document.getElementById('docline').textContent = (S.status.document || '') + (S.status.is_working_copy
+      ? ' · Claude’s copy' + (S.status.original ? ' of ' + S.status.original : '') : ' · your original (Claude only ever changes a copy)');
+    strip();
+    flat(VIEWS[tab]()).forEach(function (node) { if (node && node.nodeType) view.appendChild(node); });
+    showSelection();
+  }
+  // The names you gave what is picked, as a tag like the flag shown on the model
+  function nameTag(names) {
+    var tag = h('span', { class: 'flag', title: 'Its name' }, '⚑ ' + names.slice(0, 2).join(', ') + (names.length > 2 ? ' +' + (names.length - 2) : ''));
+    tag.style.background = rgb(colourFor('label'));
+    return tag;
+  }
+  function showSelection() {
+    selEl.className = wholeBody ? 'picking' : selText ? 'has' : '';
+    selEl.textContent = '';
+    var say = selText ? 'Picked: ' + selText
+      : wholeBody ? 'Whole body is on: click any part of a body to pick all of it.' : 'Nothing picked yet. Click your model.';
+    selEl.appendChild(h('span', { class: 'st' }, S && selNames.length ? nameTag(selNames) : null, say));
+    if (selText) selEl.appendChild(btn('Clear', clearPicks, 'small'));
+    Array.prototype.forEach.call(view.querySelectorAll('.card, .q'), function (el) {
+      var tokens = (el.dataset.tokens || '').split(' ');
+      el.classList.toggle('hit', selTokens.some(function (t) { return tokens.indexOf(t) >= 0; }));
+    });
+  }
+  // redraw: also repaint the bar, so the pick buttons show what is being picked
+  function readSelection(redraw) {
+    call('selection').then(function (r) {
+      var items = r.items || [], was = wholeBody;
+      wholeBody = !!r.whole_body;
+      selTokens = items.map(function (i) { return i.token; });
+      selText = items.length ? summarise(items) : '';
+      selNames = [];
+      items.forEach(function (i) { (i.names || []).forEach(function (n) { if (selNames.indexOf(n) < 0) selNames.push(n); }); });
+      if ((redraw || was !== wholeBody) && !typing()) render(); else showSelection();
+    }, function () {});
+  }
+  var drawnFor = null;  // the design whose markups have been drawn since the panel opened
+  function load() {
+    return call('state').then(function (s) {
+      S = s; render();
+      var id = S.status && S.status.project_id;
+      if (id && id !== drawnFor) { drawnFor = id; call('refresh_overlay').catch(function () {}); }  // colour a design on opening it
+    }, function (err) { S = null; render(); fail(err); });
+  }
+  window.fusionJavaScriptHandler = {
+    handle: function (action) {
+      try {
+        if (action === 'refresh') { if (typing()) dirty = true; else load(); }  // never redraw under the user's typing
+        else if (action === 'selection') readSelection();
+      } catch (e) {}
+      return 'OK';
+    }
+  };
+  function linkStatus() {
+    if (!window.adsk) return;
+    adsk.fusionSendData('status', '{}').then(function (raw) {
+      var ok = JSON.parse(raw).result.bridge_running, b = document.getElementById('link');
+      b.textContent = ok ? 'Connected to Claude' : 'Not connected to Claude'; b.className = 'pill ' + (ok ? 'ok' : 'bad');
+    }, function () {});
+  }
+  // Poll what Claude is doing. Reload the queue when Claude has done something, but never while typing.
+  function typing() { var el = document.activeElement; return el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName); }
+  function poll() {
+    call('activity').then(function (a) {
+      var changed = !A || a.stamp !== A.stamp || a.working !== A.working || a.inbox_unread !== A.inbox_unread;
+      A = a; strip();
+      if (changed) dirty = true;
+      if (dirty && !typing()) { dirty = false; load(); }
+    }, function () {});
+  }
+  document.getElementById('markups').addEventListener('click', function () { if (S) setMarkups(S.settings.markups === false); });
+  render();
+  setTimeout(function () { linkStatus(); load().then(readSelection); poll(); setInterval(poll, 2500); }, 300);
+})();
+</script>
+</body>
+</html>
