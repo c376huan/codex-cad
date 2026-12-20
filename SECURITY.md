@@ -7,9 +7,17 @@ reporting instead: on the repository page, go to **Security > Report a
 vulnerability**. Include what you found, how to reproduce it, and what an
 attacker could do with it. You should get a reply within a week.
 
+## Design privacy
+
+Local MCP connections do not guarantee offline reasoning. Your selected
+assistant can send notes, geometry and other tool results to its provider.
+Only open trusted project configurations and use designs cleared for that
+account. Keep the Autodesk endpoint on loopback. The add-in cannot intercept
+direct Autodesk commands, so verify the working copy before allowing edits.
+
 ## How Claude CAD is meant to stay safe
 
-- **Local only.** The MCP server talks to Claude over stdio. The add-in's bridge
+- **Local only.** The MCP server talks to Codex or Claude Code over stdio. The add-in's bridge
   listens on `127.0.0.1` on a random port and is never exposed to the network.
 - **Session token.** Each time the add-in starts it creates a fresh random token
   and writes it, with the port, to `bridge.json` in the per-user state folder

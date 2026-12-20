@@ -1,15 +1,19 @@
-# Claude CAD
+# Codex CAD for Autodesk Fusion
 
-An open-source context layer that lets you direct Claude on CAD work the way a
+Based on [Claude CAD for Fusion](https://github.com/c376huan/claude-cad-fusion360).
+The add-in and server keep their Claude CAD names so existing projects and
+Claude Code settings continue to work.
+
+An open-source context layer that lets you direct Codex or Claude on CAD work the way a
 technical project manager (TPM) directs an engineer: give a clear brief, let
-Claude do the modelling, then review the result with proper tools.
+your assistant do the modelling, then review the result with proper tools.
 
 - A **Fusion add-in** gives you the panel, with four tabs: Annotate, Parts,
   Printer and Check.
-- A local **Claude CAD MCP server** gives Claude the context and enforces the
+- A local **Claude CAD MCP server** gives both assistants the context and enforces the
   rules: what you selected, your notes, component dimensions, locks, fits.
 - Modelling goes through **Autodesk's official local Fusion MCP**.
-- Claude runs on **your own Claude subscription** through Claude Code. The
+- Use **Codex or Claude Code** with your own account. The
   add-in and server make no AI or API calls and hold no keys.
 
 Everything runs on your machine. The full design is in
@@ -30,12 +34,12 @@ Windows should work but has not been tried yet. See
    colour. Mark geometry that must stay exactly as it is as **Don't touch**,
    and space that must stay empty as a **keep-out zone**. The **Markups**
    switch shows everything colour coded on the model, or the plain model.
-2. **Plan.** Claude reads the brief, colours each note by how it read it
+2. **Plan.** Your assistant reads the brief, colours each note by how it read it
    (name, part fits here, change request, lock, intent, question, fit) and
    tells you its plan. You confirm or correct each reading in the panel.
    Notes not yet done wait in the request queue; done ones move to its
    history. Click anything you named and its name shows on a flag.
-3. **Build.** Claude makes a working copy and edits only that. Locked geometry
+3. **Build.** Your assistant makes a working copy and edits only that. Locked geometry
    is refused before an edit and verified after it.
 4. **Review.** You get a before/after comparison, automatic checks, a
    checklist against the brief and a decision log. Pin comments to geometry.
@@ -43,23 +47,23 @@ Windows should work but has not been tried yet. See
 
 ## Setup
 
-Everything runs on your own computer, with your own Claude plan and your own
-copy of Fusion. Nothing in this repo is tied to anyone else's account or
+Fusion and the MCP servers run locally. Your assistant can send tool
+results to its provider. Check your account settings before sharing private designs. Nothing in this repo is tied to anyone else's account or
 machine.
 
 You need:
 
 - **Autodesk Fusion** (the desktop app).
-- **Claude Code**, signed in with your Claude plan: the terminal app or the
-  VS Code extension.
+- **Codex** (local app or CLI) or **Claude Code**, signed in on the same
+  machine as Fusion.
 - **[uv](https://docs.astral.sh/uv/)**, which installs the right Python for
   you, and **Git**.
 
 ### 1. Get the code
 
 ```sh
-git clone https://github.com/c376huan/claude-cad-fusion360.git
-cd claude-cad-fusion360
+git clone https://github.com/c376huan/codex-cad.git
+cd codex-cad
 uv sync --extra fea
 ```
 
@@ -80,12 +84,12 @@ again from the new place.
 
 ### 3. Turn on Fusion's own MCP
 
-Claude does the modelling through Autodesk's official Fusion MCP server.
+Both assistants model geometry through Autodesk's official Fusion MCP server.
 
 1. In Fusion, open **Preferences > General > API** and turn on the
    **Fusion MCP Server**. It listens on your computer only, at
    `http://127.0.0.1:27182/mcp`, and needs no sign-in.
-2. In a terminal inside your copy of the repo, connect Claude Code to it:
+2. **Codex:** continue to step 4. **Claude Code:** connect it from the repo:
 
    ```sh
    claude mcp add --transport http fusion http://127.0.0.1:27182/mcp
@@ -97,7 +101,17 @@ Claude does the modelling through Autodesk's official Fusion MCP server.
 Autodesk's guide:
 [Connecting to the Fusion MCP Server](https://help.autodesk.com/cloudhelp/ENU/ADSKMCP-FusionDesktopMcp/files/ADSKMCP_FusionDesktopMcp_connecting_to_the_fusion_mcp_server_html.html).
 
-### 4. Open the repo in Claude Code
+### 4. Open the repo with your assistant
+
+#### Codex
+
+Open the repository root as a trusted local project in Codex, or run
+`codex` there. Run the step 1 sync first. The project configuration
+[.codex/config.toml](.codex/config.toml) starts the context server from
+that environment and connects to Fusion on port 27182. If you changed
+the Fusion port, update the URL locally. No global registration is needed.
+
+#### Claude Code
 
 Start Claude Code in your copy of the repo (`claude` in a terminal there, or
 open the folder in VS Code). It finds the included `.mcp.json` and asks once
@@ -106,30 +120,30 @@ to approve the **claude-cad** server: say yes.
 To use Claude CAD from another folder instead, register the server once:
 
 ```sh
-claude mcp add claude-cad -- uv run --directory /path/to/claude-cad-fusion360 --extra fea claude-cad-server
+claude mcp add claude-cad -- uv run --directory /path/to/codex-cad --extra fea claude-cad-server
 ```
 
 ### 5. Check it works
 
-1. In Fusion, open a design and the Claude CAD panel. The top of the panel
-   should say **Connected to Claude**.
-2. In Claude Code, run `/mcp`. Both **claude-cad** and **fusion** should show
-   as connected.
-3. Ask Claude: "check that Claude CAD is running". It should name the design
-   you have open.
+1. Open a design and the Claude CAD panel. **Bridge running** means the
+   add-in is ready. It does not indicate which assistant is connected.
+2. In the Codex or Claude Code CLI, run `/mcp` and check that both
+   **claude-cad** and **fusion** have tools available.
+3. Ask "Use fusion_status to name my open design without changing it."
 
-Then pick something in your model, write a note in the panel, press **Send
-to Claude**, and tell Claude: "check my Claude CAD requests".
+Select geometry, write a note and press **Queue requests**. In your chosen
+assistant, say "Check my Claude CAD requests and show me the plan." Both
+clients share the same inbox and revision. Use one at a time per design.
 
 ### Troubleshooting
 
-- **The panel says "Not connected to Claude", or Claude says the add-in is
+- **The panel says "Bridge offline", or your assistant says the add-in is
   not running.** Run the add-in again: Shift+S, select Claude CAD, **Run**.
 - **`fusion` will not connect ("connection refused").** Fusion must be open,
   with the Fusion MCP Server turned on and a design open. If it drops, run
-  `/mcp` in Claude Code and reconnect.
+  `/mcp` in your CLI and reconnect.
 - **`claude-cad` fails to start.** Run `uv sync --extra fea` in your copy of
-  the repo, then restart Claude Code.
+  the repo, then restart your assistant.
 - **Changes do not show after an update, or the button is missing.** Shift+S,
   select Claude CAD, **Stop**, then **Run**.
 - **No colours on the model.** Turn **Markups** on at the top of the panel.
@@ -139,7 +153,7 @@ to Claude**, and tell Claude: "check my Claude CAD requests".
 ### Updating and removing
 
 To update: `git pull` and `uv sync --extra fea` in your copy, then stop and
-run the add-in again and restart Claude Code.
+run the add-in again and restart your assistant.
 
 To remove: delete Claude CAD from Fusion's Add-Ins list, run
 `claude mcp remove fusion` if you no longer want Fusion's MCP in Claude Code,
@@ -154,9 +168,9 @@ with it if you share the file.
 | Area | What you get |
 |---|---|
 | Notes | Plain-language notes on any geometry, a measure tool, rules on parameters |
-| Interpretation | Claude's reading shown per note with colour, icon and label; confirm, correct or reject |
+| Interpretation | The assistant's reading shown per note with colour, icon and label; confirm, correct or reject |
 | Locks and keepouts | Refused before edits, verified after, indirect changes caught, approval needed to override |
-| Regions | Rule-based detection (holes, patterns, pockets, bosses, slots, thin walls), Claude suggestions, manual grouping |
+| Regions | Rule-based detection (holes, patterns, pockets, bosses, slots, thin walls), assistant suggestions, manual grouping |
 | Parts library | Values with their sources; your measurement always wins; 3D view with labelled dimensions; insert as a reference body with keepouts |
 | Hardware profile | Fit classes with offsets from the profile, calibration from a measured hole, printability checks |
 | Review | Before/after comparison, checks, checklist, pinned comments, decision log, approve or send back |
@@ -168,7 +182,7 @@ with it if you share the file.
 
 ```
 addin/      Fusion add-in: panel UI and the Fusion adapter
-server/     Claude CAD MCP server (the tools Claude calls)
+server/     Claude CAD MCP server (tools for both clients)
 core/       CAD-agnostic rules shared by the panel and the server
 analysis/   hand calculations and the FEA pipeline
 library/    community parts and hardware profiles (public datasheet values)
@@ -190,7 +204,7 @@ theory.
 
 - **Tested on macOS only.** Windows should work with the same steps but has
   not been tried; please open an issue if something breaks.
-- **Locks depend on Claude following the workflow.** Modelling goes through
+- **Locks depend on the assistant following the workflow.** Modelling goes through
   Autodesk's MCP, which this project cannot intercept. A plan that touches a
   lock is refused, and any change to locked geometry is detected afterwards
   and blocks approval, but the edit itself is not physically prevented.
