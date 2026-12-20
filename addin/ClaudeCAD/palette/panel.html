@@ -108,7 +108,7 @@
   var view = document.getElementById('view'), errorEl = document.getElementById('error');
   var selEl = document.createElement('div'); selEl.id = 'sel';  // what is picked; shown where you pick (Annotate and Check)
 
-  // Plain words for the things Claude and the checks report.
+  // Plain words for the things the assistant and the checks report.
   var MEANS = { label: 'Feature name', interface: 'Part fits here', change: 'Change request', lock: 'Don’t touch (frozen)',
     intent: 'Design intent', question: 'Open question', fit: 'Fit / tolerance' };
   var FITS = { clearance: 'Clearance fit', slip: 'Slip fit', press: 'Press fit', heat_set: 'Heat-set insert' };
@@ -196,7 +196,7 @@
     }, 'small'));
   }
 
-  // ---------- what Claude is doing, shown live at the top
+  // ---------- what the assistant is doing, shown live at the top
   function askCount() {
     if (!S) return 0;
     return (S.proposals || []).filter(function (p) { return p.status === 'pending'; }).length + S.lock_approvals.length + S.questions.length +
@@ -205,40 +205,40 @@
       S.rules.filter(function (r) { return r.status === 'proposed'; }).length;
   }
   function strip() {
-    var box = document.getElementById('claude'), text = document.getElementById('claudetext'), state = 'idle', say = 'Claude is idle';
+    var box = document.getElementById('claude'), text = document.getElementById('claudetext'), state = 'idle', say = 'The assistant is idle';
     if (!S) { say = 'Open a design in Fusion to begin'; }
-    else if (A && A.working) { state = 'working'; say = 'Claude is working' + ((A.label || A.editing) ? ' · ' + (A.label || A.editing) : ''); }
-    else if (askCount()) { state = 'needs'; say = 'Claude is waiting for you · ' + askCount() + (askCount() === 1 ? ' thing needs' : ' things need') + ' your answer'; }
-    else if (S.review && S.review.state === 'in_review') { state = 'needs'; say = 'Claude has finished · open the Check tab'; }
+    else if (A && A.working) { state = 'working'; say = 'The assistant is working' + ((A.label || A.editing) ? ' · ' + (A.label || A.editing) : ''); }
+    else if (askCount()) { state = 'needs'; say = 'The assistant is waiting for you · ' + askCount() + (askCount() === 1 ? ' thing needs' : ' things need') + ' your answer'; }
+    else if (S.review && S.review.state === 'in_review') { state = 'needs'; say = 'The assistant has finished · open the Check tab'; }
     else if (S.last_verify && !S.last_verify.ok) {
       state = 'needs';
       say = (S.last_verify.violations.length ? 'Something marked Don’t touch was changed' : 'A keep-out zone has material in it') + ' · open the Check tab';
     }
-    else if ((A && A.inbox_unread) || S.inbox_unread) { state = 'sent'; say = 'Sent · now type in Claude: check my Claude CAD requests'; }
+    else if ((A && A.inbox_unread) || S.inbox_unread) { state = 'sent'; say = 'Queued · ask Codex or Claude to check my Claude CAD requests'; }
     box.className = state; text.textContent = say;
   }
 
   // ---------- Annotate: one bar for every kind of annotation, one list for everything on the model
   var TYPES = [
-    { id: 'note', name: 'Note', add: 'Add note', hint: 'Free text. Claude works out what kind of requirement it is and shows you its interpretation to confirm.', ph: 'What should happen here? Requirements, constraints, intent.' },
-    { id: 'change', name: 'Change request', add: 'Add change request', hint: 'Something to modify. Becomes a task for Claude.', ph: 'e.g. fillet these edges 2 mm, or thicken this wall to 3 mm' },
+    { id: 'note', name: 'Note', add: 'Add note', hint: 'Free text. The assistant works out what kind of requirement it is and shows you its interpretation to confirm.', ph: 'What should happen here? Requirements, constraints, intent.' },
+    { id: 'change', name: 'Change request', add: 'Add change request', hint: 'Something to modify. Becomes a task for the assistant.', ph: 'e.g. fillet these edges 2 mm, or thicken this wall to 3 mm' },
     { id: 'lock', name: 'Don’t touch', add: 'Freeze what is picked', geometry: true,
-      hint: 'Keeps this geometry exactly as it is: Claude may not move, resize or delete it, e.g. mounting holes that must line up with another part. To keep a space empty instead, use Keep-out zone.',
+      hint: 'Keeps this geometry exactly as it is: the assistant may not move, resize or delete it, e.g. mounting holes that must line up with another part. To keep a space empty instead, use Keep-out zone.',
       ph: 'Reason (optional), e.g. mates with the frame' },
     { id: 'keepout', name: 'Keep-out zone', add: 'Reserve this space', geometry: true,
-      hint: 'Keeps a space empty: Claude may not put any material in it, e.g. room for a plug, a screwdriver or a finger. To keep existing geometry as it is instead, use Don’t touch.',
+      hint: 'Keeps a space empty: the assistant may not put any material in it, e.g. room for a plug, a screwdriver or a finger. To keep existing geometry as it is instead, use Don’t touch.',
       pick: 'Click a face: the space in front of it stays empty (for a hole, its bore and beyond). Or turn on Whole body to keep the space a body fills.',
       ph: 'Reason (optional), e.g. USB plug goes in here' },
     { id: 'interface', name: 'Part fits here', add: 'Add part fit', part: true, fit: true,
-      hint: 'A real part goes here: a servo, bearing, screw, board or another of your parts. Say which part and how tightly it fits, and Claude sizes this geometry from the part’s real dimensions instead of guessing.',
+      hint: 'A real part goes here: a servo, bearing, screw, board or another of your parts. Say which part and how tightly it fits, and the assistant sizes this geometry from the part’s real dimensions instead of guessing.',
       ph: 'e.g. the servo body sits in this pocket, or an 8 mm shaft runs in this bore' },
-    { id: 'label', name: 'Name', add: 'Name selection', hint: 'Names a functional feature (pocket, boss, mounting face) so Claude knows what it is for. Click it in the model later and its name shows on a flag.', ph: 'e.g. servo pocket' },
-    { id: 'intent', name: 'Intent', add: 'Add intent', hint: 'Why something is the way it is. Context for Claude’s decisions, not a task.', ph: 'e.g. kept thin so the clip can flex' },
-    { id: 'question', name: 'Question', add: 'Add question', hint: 'Something Claude must answer before it builds.', ph: 'e.g. is this wall thick enough for an M3 insert?' }
+    { id: 'label', name: 'Name', add: 'Name selection', hint: 'Names a functional feature (pocket, boss, mounting face) so the assistant knows what it is for. Click it in the model later and its name shows on a flag.', ph: 'e.g. servo pocket' },
+    { id: 'intent', name: 'Intent', add: 'Add intent', hint: 'Why something is the way it is. Context for the assistant’s decisions, not a task.', ph: 'e.g. kept thin so the clip can flex' },
+    { id: 'question', name: 'Question', add: 'Add question', hint: 'Something the assistant must answer before it builds.', ph: 'e.g. is this wall thick enough for an M3 insert?' }
   ];
   var active = 'note', draft = '', descDraft = '', pickPart = '', pickFit = '', clearMm = '10';
   function typeOf(id) { return TYPES.filter(function (t) { return t.id === id; })[0] || TYPES[0]; }
-  // The name of any kind, including readings only Claude makes (such as fit)
+  // The name of any kind, including readings only the assistant makes (such as fit)
   function kindName(id) {
     var t = TYPES.filter(function (x) { return x.id === id; })[0];
     return t ? t.name : (MEANS[id] || 'Note');
@@ -362,7 +362,7 @@
         h('p', { class: 'help' }, 'Constraint on a named parameter, e.g. “must stay ≥ 2 mm”. Type it above, choose the parameter:'), parameterRule(),
         h('p', { class: 'help' }, 'Keep-out zone typed as a box in model coordinates, mm: min X, Y, Z then max X, Y, Z:'), boxForm(),
         btn('Detect features automatically (holes, pockets, bosses…)', function () { act('detect_regions'); }, 'small'),
-        btn('Ask Claude to name the features of this part', function () { ask('label'); }, 'small')
+        btn('Ask the assistant to name the features of this part', function () { ask('label'); }, 'small')
       ])));
   }
   function parameterRule() {
@@ -383,7 +383,7 @@
     desc.style.minHeight = '70px'; desc.value = descDraft;
     desc.addEventListener('input', function () { descDraft = desc.value; });
     return h('details', { open: S.annotations.length ? null : 'open' }, h('summary', null, 'Describe a new part'),
-      desc, btn('Send description to Claude', function () {
+      desc, btn('Queue description', function () {
         call('ask_claude', { kind: 'build', note: desc.value }).then(function () { descDraft = ''; fail(); load(); }, fail);
       }, 'primary big'));
   }
@@ -437,34 +437,34 @@
     var rows = [];
     (S.proposals || []).forEach(function (p) {
       if (p.status !== 'pending') return;
-      rows.push(row({ light: light('ask'), text: 'Claude wants to: ' + p.summary, sub: p.steps.join(' · '),
+      rows.push(row({ light: light('ask'), text: 'The assistant wants to: ' + p.summary, sub: p.steps.join(' · '),
         actions: okNo(function () { act('decide_proposal', { id: p.id, approve: true }); }, function () { act('decide_proposal', { id: p.id, approve: false }); }, 'Go ahead', 'Not yet') }));
     });
     S.lock_approvals.forEach(function (o) {
-      rows.push(row({ light: light('ask'), colour: colourFor('lock'), text: 'Claude wants to change something marked Don’t touch', sub: o.description,
+      rows.push(row({ light: light('ask'), colour: colourFor('lock'), text: 'The assistant wants to change something marked Don’t touch', sub: o.description,
         actions: okNo(function () { act('decide_override', { id: o.id, approve: true }); }, function () { act('decide_override', { id: o.id, approve: false }); }, 'Allow once', 'No') }));
     });
     S.questions.forEach(function (q) {
-      rows.push(row({ light: light('ask'), colour: colourFor('question'), text: 'Claude asks: ' + (q.text || q.note || ''), sub: 'Answer in the Claude chat', tokens: q.tokens,
+      rows.push(row({ light: light('ask'), colour: colourFor('question'), text: 'The assistant asks: ' + (q.text || q.note || ''), sub: 'Answer in your chat', tokens: q.tokens,
         actions: [btn('Answered', function () { act(q.kind === 'review' ? 'close_review_comment' : 'resolve', { id: q.id, note: 'answered' }); }, 'small')] }));
     });
     S.locks.forEach(function (l) {
       if (l.status !== 'suggested') return;
       var keep = l.mode === 'keepout';
       rows.push(row({ light: light('ask'), colour: colourFor(keep ? 'keepout' : 'lock'), hollow: keep, tokens: l.tokens, zones: keep ? zonesOf(l) : null,
-        text: keep ? 'Claude wants to reserve this space as a keep-out zone' : 'Claude wants to mark this Don’t touch',
+        text: keep ? 'The assistant wants to reserve this space as a keep-out zone' : 'The assistant wants to mark this Don’t touch',
         sub: [l.reason, keep ? zoneWords(l) : where(l), 'already protected meanwhile'].filter(Boolean).join(' · '),
         actions: okNo(function () { act('confirm', { id: l.parse_id || l.id }); }, function () { act(l.parse_id ? 'reject' : 'remove_lock', { id: l.parse_id || l.id }); }) }));
     });
     S.regions.forEach(function (r) {
       if (r.status !== 'suggested') return;
       rows.push(row({ light: light('ask'), colour: colourFor('label'), tokens: r.tokens,
-        text: (r.source === 'rule' ? 'Detected: ' : 'Claude suggests the name: ') + r.name, sub: r.function || '',
+        text: (r.source === 'rule' ? 'Detected: ' : 'The assistant suggests the name: ') + r.name, sub: r.function || '',
         actions: okNo(function () { act('confirm', { id: r.id }); }, function () { act('reject', { id: r.id }); }) }));
     });
     S.rules.forEach(function (r) {
       if (r.status !== 'proposed') return;
-      rows.push(row({ light: light('ask'), text: 'Claude suggests a standing rule: ' + r.text,
+      rows.push(row({ light: light('ask'), text: 'The assistant suggests a standing rule: ' + r.text,
         actions: okNo(function () { act('decide_rule', { id: r.id, keep: true }); }, function () { act('decide_rule', { id: r.id, keep: false }); }) }));
     });
     return rows;
@@ -479,7 +479,7 @@
     a.parses.forEach(function (p) { if (p.resolved && p.resolved > t) t = p.resolved; });
     return t || a.created || '';
   }
-  function howDone(a) {  // what Claude (or you) said when marking it done
+  function howDone(a) {  // what the assistant (or you) said when marking it done
     var how = [a.resolution].concat(a.parses.map(function (p) { return p.resolution; })).filter(Boolean);
     return how.filter(function (x, i) { return how.indexOf(x) === i; }).join('; ');
   }
@@ -497,7 +497,7 @@
     var kinds = kindsOf(a), main = kinds[0] || 'note', done = !standing && isDone(a);
     var byClaude = a.parses.filter(function (p) { return p.by === 'claude' && p.status !== 'rejected'; });
     var sub;
-    if (byClaude.length) sub = 'Claude read this as: ' + byClaude.map(function (p) {
+    if (byClaude.length) sub = 'The assistant read this as: ' + byClaude.map(function (p) {
       return (p.mode === 'keepout' ? 'keep-out zone' : (MEANS[p.type] || p.type).toLowerCase()) + (p.text && p.text !== a.text ? ' — ' + p.text : ''); }).join('; ');
     else if (kinds.length) sub = kinds.map(kindName).join(', ');
     else if (a.rule) sub = 'Rule on parameter ' + a.rule.parameter;
@@ -505,15 +505,15 @@
     else sub = '';
     // Say where the request stands in words, not just with a coloured light.
     if (done) sub = ['Done ' + ago(doneAt(a)), howDone(a), sub].filter(Boolean).join(' · ');
-    else if (!a.seen) sub = 'Not read by Claude yet' + (sub ? ' · ' + sub : '');
-    else if (!byClaude.length) sub = 'Read by Claude' + (sub ? ' · ' + sub : '');
+    else if (!a.seen) sub = 'Not read by the assistant yet' + (sub ? ' · ' + sub : '');
+    else if (!byClaude.length) sub = 'Read by the assistant' + (sub ? ' · ' + sub : '');
     var extras = a.parses.filter(function (p) { return p.accessory || p.fit_class; }).map(function (p) { return [p.accessory, FITS[p.fit_class] || p.fit_class].filter(Boolean).join(', '); });
     if (extras.length) sub += ' · ' + extras.join(' · ');
     var zone = main === 'keepout' ? lockOf(a) : null;
     if (zone) sub += ' · ' + zoneWords(zone) + (occupied(zone) ? ' · ⚠ ' + occupied(zone) : '');
     return row({ id: a.id, cls: done ? 'faded' : '', tokens: a.tokens, zones: zone ? zonesOf(zone) : null, hollow: main === 'keepout',
       colour: colourFor(main), kind: kindName(main),
-      light: done ? light('', 'Done') : light(a.seen ? 'green' : 'red', a.seen ? 'Claude has read this' : 'Claude has not read this yet'),
+      light: done ? light('', 'Done') : light(a.seen ? 'green' : 'red', a.seen ? 'The assistant has read this' : 'The assistant has not read this yet'),
       text: a.text, sub: sub,
       more: function () {
         var nodes = [h('div', { class: 'qs' }, a.origin === 'description' ? 'Part description' : 'On: ' + where(a))];
@@ -521,7 +521,7 @@
           var pick = h('select', null, Object.keys(MEANS).map(function (t) { return h('option', { value: t, selected: t === p.type ? 'selected' : null }, MEANS[t]); }));
           pick.style.width = 'auto';
           pick.addEventListener('change', function () { act('correct', { id: p.id, fields: { type: pick.value } }); });
-          nodes.push(h('div', { class: 'qs' }, 'Claude got it wrong? It is a: ', pick, btn('Remove this reading', function () { act('reject', { id: p.id }); }, 'small')));
+          nodes.push(h('div', { class: 'qs' }, 'Wrong reading? Choose a type: ', pick, btn('Remove this reading', function () { act('reject', { id: p.id }); }, 'small')));
         });
         nodes.push(h('div', null, done || standing ? null : btn('Mark done', function () { act('resolve', { id: a.id, note: 'Marked done by you' }); }, 'small'),
           btn('Delete', function () { act('delete', { id: a.id }); }, 'small danger')));
@@ -537,7 +537,7 @@
       : h('button', { class: 'link', title: 'Requests that are done', on: { click: function () { showHistory = true; render(); } } },
         'History' + (history.length ? ' (' + history.length + ')' : ''));
     var out = [h('div', { class: 'sec' }, h('span', null, showHistory ? 'Request history' : 'Request queue', h('span', { class: 'ct' }, String(list.length))), toggle)];
-    if (!list.length) out.push(h('div', { class: 'qs' }, showHistory ? 'Nothing done yet. Requests move here when Claude or you mark them done, or when you approve a revision that meets them.'
+    if (!list.length) out.push(h('div', { class: 'qs' }, showHistory ? 'Nothing done yet. Requests move here when the assistant or you mark them done, or when you approve a revision that meets them.'
       : 'Nothing waiting. Pick geometry above and add a note, or describe a part.'));
     list.forEach(function (a) {
       var r = noteRow(a);
@@ -548,13 +548,13 @@
   }
   function annotateTab() {
     var out = [], needs = claudeNeeds();
-    if (needs.length) { out.push(h('div', { class: 'sec' }, h('span', null, 'Claude needs your answer', h('span', { class: 'ct' }, String(needs.length))))); out = out.concat(needs); }
+    if (needs.length) { out.push(h('div', { class: 'sec' }, h('span', null, 'The assistant needs your answer', h('span', { class: 'ct' }, String(needs.length))))); out = out.concat(needs); }
     (S.proposals || []).forEach(function (p) {
       if (p.status === 'approved') out.push(row({ light: light('green'), text: 'In progress: ' + p.summary, sub: 'You approved this' }));
     });
     out.push(startBox());
     out.push(annotateBar());
-    out.push(btn('Send to Claude', function () { ask('check'); }, 'big'));
+    out.push(btn('Queue requests', function () { ask('check'); }, 'big'));
     out.push(colourKey());
 
     var mine = S.annotations.filter(function (a) { return a.author !== 'claude'; });
@@ -606,7 +606,7 @@
     }
     var notes = S.annotations.filter(function (a) { return a.author === 'claude' && !isDone(a); });
     if (notes.length) {
-      out.push(h('div', { class: 'sec' }, h('span', null, 'Notes from Claude', h('span', { class: 'ct' }, String(notes.length)))));
+      out.push(h('div', { class: 'sec' }, h('span', null, 'Notes from the assistant', h('span', { class: 'ct' }, String(notes.length)))));
       notes.forEach(function (a) {
         out.push(row({ id: a.id, tokens: a.tokens, colour: colourFor(kindsOf(a)[0] || 'note'), light: light('green'), text: a.text, sub: 'On: ' + where(a),
           more: function () { return [btn('Delete', function () { act('delete', { id: a.id }); }, 'small danger')]; } }));
@@ -645,7 +645,7 @@
     if (part) return partDetail();
     var q = field('Search, e.g. servo');
     q.addEventListener('change', function () { loadParts(q.value); });
-    var out = flat([heading('Off-the-shelf components', 'Servos, bearings, fasteners and other purchased parts. Claude sizes the pockets, holes and mounts that hold them from these dimensions, so each value carries its source and whether you have verified it.'), q]);
+    var out = flat([heading('Off-the-shelf components', 'Servos, bearings, fasteners and other purchased parts. The assistant sizes the pockets, holes and mounts that hold them from these dimensions, so each value carries its source and whether you have verified it.'), q]);
     partList.forEach(function (p) {
       out.push(h('div', { class: 'card click', on: { click: function () { openPart(p.id); } } }, h('div', { class: 'title' }, p.name),
         h('div', { class: 'dim' }, p.envelope_mm ? p.envelope_mm.join(' × ') + ' mm' : 'No envelope dimensions yet')));
@@ -655,7 +655,7 @@
       if (!id.value) return;
       var key = id.value.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       call('accessory_save', { id: key, fields: { name: id.value } }).then(function () { partList = null; openPart(key); }, fail);
-    })), h('p', { class: 'help' }, 'You can also give Claude a datasheet, a dimensioned drawing or a STEP file, or state dimensions in chat. It records each value with its source for you to verify here.')]));
+    })), h('p', { class: 'help' }, 'You can also give the assistant a datasheet, a dimensioned drawing or a STEP file, or state dimensions in chat. It records each value with its source for you to verify here.')]));
     if (S.accessories_in_design.length) {
       out = out.concat(heading('Already in this design', null));
       S.accessories_in_design.forEach(function (r) { var c = card(r, S.colors.kinds.interface.rgb); c.appendChild(h('div', { class: 'title' }, r.name)); out.push(c); });
@@ -687,7 +687,7 @@
     }, 'primary'));
     if (part.keepouts.length) out.push(h('p', { class: 'help' }, 'Keep-out zones: ' + part.keepouts.map(function (k) { return k.name; }).join(', ')));
     if (part.interfaces.length) out.push(h('p', { class: 'help' }, 'Where things fit it: ' + part.interfaces.map(function (k) { return k.name + ' (' + (FITS[k.fit_class] || k.fit_class || 'no fit chosen') + ')'; }).join(', ')));
-    out = out.concat(heading('Insert as reference body', 'Places a translucent envelope of this component in the working copy, with its keep-out zones and the places parts fit it, for Claude to design around.'));
+    out = out.concat(heading('Insert as reference body', 'Places a translucent envelope of this component in the working copy, with its keep-out zones and the places parts fit it, for the assistant to design around.'));
     out.push(btn('Insert into the design', function () { act('accessory_insert', { id: part.id }); }, 'primary big'));
     return out;
   }
@@ -785,12 +785,12 @@
     var p = S.profile || {}, st = S.settings;
     var pick = h('select', null, S.profiles.map(function (x) { return h('option', { value: x.id, selected: x.id === st.profile ? 'selected' : null }, x.name); }));
     pick.addEventListener('change', function () { act('update_settings', { changes: { profile: pick.value } }); });
-    var out = flat([heading('Fabrication profile', 'The machine, nozzle and material this part is made with. Claude checks every design against these limits.'), pick]);
+    var out = flat([heading('Fabrication profile', 'The machine, nozzle and material this part is made with. The assistant checks every design against these limits.'), pick]);
     if (p.error) return out.concat([h('p', { class: 'help' }, p.error)]);
     out.push(h('p', { class: 'help' }, 'Build volume ' + (p.build_volume_mm || []).join(' × ') + ' mm · minimum wall ' + p.min_wall_mm +
       ' mm · maximum unsupported overhang ' + p.max_overhang_deg + '° from vertical'));
     var inputs = {};
-    out = out.concat(heading('Fits and offsets', 'A fit describes how two parts go together. The offset is the amount added to a hole or pocket (or removed from a peg) relative to the size of the mating part. Claude never guesses a clearance: it applies the offset for the fit you specify.'));
+    out = out.concat(heading('Fits and offsets', 'A fit describes how two parts go together. The offset is the amount added to a hole or pocket (or removed from a peg) relative to the size of the mating part. The assistant never guesses a clearance: it applies the offset for the fit you specify.'));
     out.push(h('table', null, h('tr', null, h('th', null, 'Fit'), h('th', null, 'Offset (mm)'), h('th', null, 'Fine-tune')),
       Object.keys(p.fits || {}).map(function (name) {
         var f = p.fits[name], label = h('td', null, h('b', null, FITS[name] || name), h('div', { class: 'dim' }, FITHELP[name] || ''));
@@ -816,7 +816,7 @@
       return h('div', { class: 'dim' }, 'Designed ' + m.designed_mm + ' mm, measured ' + m.measured_mm + ' mm: error ' + (m.error_mm > 0 ? '+' : '') + m.error_mm + ' mm');
     });
     out = out.concat(history);
-    if (coupon) out.push(h('p', { class: 'help' }, 'Any plain round hole works. For a fuller test, ask Claude to “model the fit calibration coupon”: a plate of holes from ' +
+    if (coupon) out.push(h('p', { class: 'help' }, 'Any plain round hole works. For a fuller test, ask the assistant to “model the fit calibration coupon”: a plate of holes from ' +
       coupon.holes[0].diameter_mm + ' to ' + coupon.holes[coupon.holes.length - 1].diameter_mm + ' mm around a ' + coupon.pin_mm +
       ' mm pin. Try the pin in each hole and set each fit’s offset to the hole that gave that feel.'));
 
@@ -829,11 +829,11 @@
     ])));
 
     var rule = field('e.g. chamfer all bottom edges 0.5 mm');
-    out = out.concat(heading('Project rules', 'Standing design rules for this project. Claude applies them to every revision.'));
+    out = out.concat(heading('Project rules', 'Standing design rules for this project. The assistant applies them to every revision.'));
     S.rules.forEach(function (r) {
       var guess = r.status === 'proposed';
       out.push(h('div', { class: 'card ' + (guess ? 'pending' : '') }, h('div', { class: 'title' }, r.text),
-        guess ? h('div', { class: 'dim' }, 'Proposed by Claude after a repeated correction.') : null,
+        guess ? h('div', { class: 'dim' }, 'Proposed by the assistant after a repeated correction.') : null,
         guess ? btn('✓ Adopt', function () { act('decide_rule', { id: r.id, keep: true }); }, 'small primary') : null,
         btn('Remove', function () { act('decide_rule', { id: r.id, keep: false }); }, 'small danger')));
     });
@@ -843,24 +843,24 @@
       var sw = h('span', null, '■ '); sw.style.color = rgb(S.colors.kinds[k].rgb);
       return h('div', null, sw, S.colors.kinds[k].icon + ' ' + MEANS[k]);
     }).concat([h('div', null, dot('keepout'), ' ' + S.colors.kinds.keepout.icon + ' Keep-out zone (space kept empty, drawn see-through)'),
-      h('p', { class: 'help' }, 'Solid: confirmed by you. Pale: Claude’s interpretation, awaiting confirmation. Teal: a note not yet interpreted.')])));
+      h('p', { class: 'help' }, 'Solid: confirmed by you. Pale: the assistant’s interpretation, awaiting confirmation. Teal: a note not yet interpreted.')])));
     return out;
   }
 
   // ---------- Review
   function review() {
     var r = S.review || { state: 'none' }, copy = S.status.is_working_copy;
-    var stateText = { none: copy ? 'Claude is working in a copy of your design.' : 'No revision yet.',
+    var stateText = { none: copy ? 'The assistant is working in a copy of your design.' : 'No revision yet.',
       in_review: 'Revision submitted. Awaiting your decision.', approved: 'Revision approved.', sent_back: 'Revision sent back with comments.' }[r.state];
     var out = flat([heading('Design review', stateText)]);
-    if (S.edit) out.push(h('p', { class: 'help' }, 'Claude is in the middle of: ' + S.edit.description));
-    if (r.summary) out.push(h('div', { class: 'card' }, h('div', { class: 'dim' }, 'Claude’s summary of the revision:'), r.summary));
+    if (S.edit) out.push(h('p', { class: 'help' }, 'The assistant is in the middle of: ' + S.edit.description));
+    if (r.summary) out.push(h('div', { class: 'card' }, h('div', { class: 'dim' }, 'The assistant’s summary of the revision:'), r.summary));
     if (copy || r.state !== 'none') {
       out.push(h('div', { class: 'row' }, btn('✓ Approve', function () { act('decide_review', { approve: true }); }, 'primary'),
         btn('Send back for changes', function () { act('decide_review', { approve: false }); })));
-      out.push(h('p', { class: 'help' }, 'Approve accepts the working copy as it stands. Send back turns your open comments into Claude’s next task list. Your original document is never modified.'));
+      out.push(h('p', { class: 'help' }, 'Approve accepts the working copy as it stands. Send back turns your open comments into the assistant’s next task list. Your original document is never modified.'));
     } else {
-      out.push(h('p', { class: 'help' }, 'Claude saves a working copy before its first edit and only ever modifies that. Once it submits a revision, inspect it here: what changed, whether it meets each requirement, and whether it passes the design checks.'));
+      out.push(h('p', { class: 'help' }, 'The assistant saves a working copy before its first edit and only ever modifies that. Once it submits a revision, inspect it here: what changed, whether it meets each requirement, and whether it passes the design checks.'));
     }
 
     if (r.checklist && r.checklist.length) {
@@ -893,7 +893,7 @@
     var sev = h('select', null, Object.keys(COMMENT).map(function (s) { return h('option', { value: s }, S.colors.review[s].icon + ' ' + COMMENT[s]); }));
     var text = h('textarea', { placeholder: 'Pick the geometry, then state the issue.\ne.g. “edge distance on this hole is under 2× diameter”.' });
     var always = h('input', { type: 'checkbox' });
-    out = out.concat(heading('Review comments', 'Pin an issue to the geometry it concerns. Claude must respond to each one; only you can close it.'));
+    out = out.concat(heading('Review comments', 'Pin an issue to the geometry it concerns. The assistant must respond to each one; only you can close it.'));
     out.push(pickRow(), selEl, text, sev, h('label', { class: 'dim' }, always, ' Also adopt as a project rule'),
       btn('Add comment', function () {
         act('add_review_comment', { severity: sev.value, text: text.value, save_as_rule: always.checked }, function () { readSelection(true); });
@@ -902,14 +902,14 @@
       var k = S.colors.review[c.severity], closed = c.status === 'closed', el = card(c, k.rgb, closed ? 'faded' : '');
       el.appendChild(h('div', { class: 'title' }, k.icon + ' ' + c.text));
       el.appendChild(h('div', { class: 'dim' }, 'On: ' + where(c)));
-      if (c.response) el.appendChild(h('div', { class: 'reading' }, h('b', null, 'Claude replied: '), c.response));
+      if (c.response) el.appendChild(h('div', { class: 'reading' }, h('b', null, 'The assistant replied: '), c.response));
       el.appendChild(closed ? btn('Reopen', function () { act('close_review_comment', { id: c.id, reopen: true }); }, 'small')
         : btn('Close', function () { act('close_review_comment', { id: c.id }); }, 'small'));
       out.push(el);
     });
 
     out.push(more('Decision log (' + S.decisions.length + ')', [
-      S.decisions.length ? null : h('p', { class: 'help' }, 'Every dimension Claude chooses, its value, and the requirement or rule that produced it.'),
+      S.decisions.length ? null : h('p', { class: 'help' }, 'Every dimension the assistant chooses, its value, and the requirement or rule that produced it.'),
       h('table', null, S.decisions.slice().reverse().map(function (d) {
         var v = d.value === undefined || d.value === null ? '' : (typeof d.value === 'object' ? JSON.stringify(d.value) : d.value) + ' ' + (d.unit || '');
         return h('tr', null, h('td', null, h('b', null, d.what)), h('td', null, v), h('td', { class: 'dim' }, d.reason));
@@ -945,7 +945,7 @@
     markupsButton();
     if (!S) return;
     document.getElementById('docline').textContent = (S.status.document || '') + (S.status.is_working_copy
-      ? ' · Claude’s copy' + (S.status.original ? ' of ' + S.status.original : '') : ' · your original (Claude only ever changes a copy)');
+      ? ' · the assistant’s copy' + (S.status.original ? ' of ' + S.status.original : '') : ' · your original (the assistant only ever changes a copy)');
     strip();
     flat(VIEWS[tab]()).forEach(function (node) { if (node && node.nodeType) view.appendChild(node); });
     showSelection();
@@ -1001,10 +1001,10 @@
     if (!window.adsk) return;
     adsk.fusionSendData('status', '{}').then(function (raw) {
       var ok = JSON.parse(raw).result.bridge_running, b = document.getElementById('link');
-      b.textContent = ok ? 'Connected to Claude' : 'Not connected to Claude'; b.className = 'pill ' + (ok ? 'ok' : 'bad');
+      b.textContent = ok ? 'Bridge running' : 'Bridge offline'; b.className = 'pill ' + (ok ? 'ok' : 'bad');
     }, function () {});
   }
-  // Poll what Claude is doing. Reload the queue when Claude has done something, but never while typing.
+  // Poll what the assistant is doing. Reload the queue when the assistant has done something, but never while typing.
   function typing() { var el = document.activeElement; return el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName); }
   function poll() {
     call('activity').then(function (a) {
